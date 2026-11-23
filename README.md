@@ -591,11 +591,13 @@ Mở `http://127.0.0.1:8000/` cho dashboard, `/catalog/` cho catalog và
 
 ### Render, GitHub Actions và giới hạn GPU
 
-`render.yaml` tạo một web service Django, Render PostgreSQL và cron job 6 giờ
-để refresh purchase intent từ NLP run mới nhất. Nó không deploy Qwen model.
-GPU worker (máy local/Colab hoặc worker riêng) dùng **external** `DATABASE_URL`
-của Render để ghi ingestion/NLP vào đúng database mà dashboard đọc; service
-Render tự dùng URL internal được Blueprint inject.
+`render.yaml` tạo một web service Django và Render PostgreSQL ở cấu hình free;
+nó không deploy Qwen model hoặc Render Cron Job. Purchase intent được refresh
+ngay ở stage cuối của product pipeline/Airflow DAG sau NLP. GPU worker (máy
+local/Colab hoặc worker riêng) dùng **external** `DATABASE_URL` của Render để
+ghi ingestion/NLP vào đúng database mà dashboard đọc; service Render tự dùng
+URL internal được Blueprint inject. Có thể bổ sung Render Cron Job sau này nếu
+chấp nhận plan có phí.
 
 `/.github/workflows/ci.yml` kiểm tra Django schema, migration drift, intent /
 recommendation rules và `run_product_pipeline.py --dry-run`; CI không gọi
@@ -624,7 +626,7 @@ chính thức: [Django trên Render](https://render.com/docs/deploy-django) và
 | `docker-compose.yml` | Local Django + PostgreSQL; profile `orchestration` bổ sung Airflow. |
 | `airflow/dags/social_affiliate_product_pipeline.py` | DAG chính không discovery kênh. |
 | `airflow/dags/channel_discovery_manual.py` | DAG discovery manual, tách quota khỏi product pipeline. |
-| `render.yaml` | Blueprint Render cho Django dashboard, Postgres và intent refresh cron. |
+| `render.yaml` | Blueprint Render free cho Django dashboard và PostgreSQL. |
 | `scripts/audit_project_dependencies.py` | Audit static tham chiếu, không xóa file; dùng trước cleanup. |
 | `train_phobert_sentiment.py` | Fine-tune và đánh giá PhoBERT. |
 | `train_qwen_lora_sentiment.py` | Fine-tune Qwen bằng PEFT/LoRA. |
