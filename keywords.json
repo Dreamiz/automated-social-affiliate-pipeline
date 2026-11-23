@@ -1,0 +1,201 @@
+{
+  "business": [
+    "startup", "marketing", "investment", "revenue", "strategy", "e-commerce", "leadership", "partnership", "finance", "negotiation"
+],
+
+  "education": [
+    "curriculum", "scholarship", "university", "e-learning", "pedagogy", "academy", "tuition", "assignment", "textbook", "graduation"
+
+],
+  "family": [
+    "parenting", "sibling", "heritage", "household", "reunion", "ancestor", "childhood", "marriage", "relatives", "nurture"
+
+],
+  "finance": [
+    "budget", "cryptocurrency", "inflation", "portfolio", "banking", "stocks", "insurance", "accounting", "dividend", "taxation"
+],
+
+  "food": [
+    "recipe", "ingredient", "cuisine", "gourmet", "nutrition", "organic", "restaurant", "baking", "beverage", "flavor"
+],
+
+  "gaming": [
+    "multiplayer", "gameplay", "graphics", "console", "esports", "streaming", "avatar", "quest", "simulation", "controller"
+],
+
+  "hobbies": [
+    "photography", "gardening", "crafting", "painting", "collecting", "fishing", "pottery", "knitting", "woodworking", "origami"
+],
+
+  "music": [
+    "melody", "harmony", "concert", "instrument", "symphony", "album", "lyrics", "composer", "genre", "rhythm"
+],
+
+  "sports": [
+    "tournament", "athlete", "championship", "stadium", "coaching", "marathon", "fitness", "referee", "teamwork", "olympics"
+],
+
+  "technology": [
+    "artificial intelligence", "blockchain", "cybersecurity", "software", "hardware", "automation", "cloud computing", "algorithm", "gadget", "network"
+],
+
+  "travel": [
+    "itinerary", "destination", "backpacking", "tourism", "accommodation", "luggage", "adventure", "passport", "sightseeing", "cruise"
+],
+
+  "beauty_fashion": [
+    "makeup", "cosmetics", "skincare", "outfit", "hairstyle", "runway", "wardrobe", "styling", "unboxing", "lookbook"
+],
+
+  "entertainment_movies": [
+    "cinema", "hollywood", "director", "screenplay", "trailer", "review", "animation", "documentary", "series", "acting"
+],
+
+  "science_nature": [
+    "astronomy", "biology", "physics", "chemistry", "evolution", "environment", "ecosystem", "microscope", "laboratory", "galaxy"
+],
+
+  "pets_animals": [
+    "veterinary", "wildlife", "domestic", "aquarium", "adoption", "training", "habitat", "canine", "feline", "rescue"
+],
+
+  "automotive": [
+    "motorcycle", "supercar", "engine", "racing", "mechanic", "electric vehicle", "tuning", "test drive", "sedan", "superbike"
+],
+
+  "lifestyle_vlog": [
+    "minimalism", "productivity", "routine", "organization", "apartment tour", "motivation", "journaling", "aesthetic", "habits", "vlogger"
+],
+
+  "history_mythology": [
+    "civilization", "archaeology", "ancient", "warfare", "mythology", "dynasty", "monument", "archive", "century", "artifacts"
+],
+
+  "art_design": [
+    "architecture", "illustration", "typography", "interior", "digital art", "sketching", "calligraphy", "sculpture", "portfolio", "exhibition"
+],
+
+  "health_medical": [
+    "dentistry", "pediatrics", "surgery", "therapy", "mental health", "pharmacy", "diagnosis", "clinic", "vaccine", "anatomy"
+],
+
+  "anime_manga": [
+    "otaku", "cosplay", "shonen", "crunchyroll", "light novel", "mangaka", "webtoon", "fandom", "dubbed", "subbed"
+],
+
+  "comedy_humor": [
+    "standup", "parody", "prank", "sitcom", "satire", "blooper", "skit", "meme", "roast", "slapstick"
+],
+
+  "news_politics": [
+    "journalism", "election", "senate", "parliament", "broadcast", "headline", "geopolitics", "interview", "correspondent", "breaking news"
+],
+
+  "diy_crafts": [
+    "handmade", "upcycling", "tutorial", "woodworking", "origami", "resin art", "hot glue", "cardboard", "restoration", "sewing"
+],
+
+  "true_crime": [
+    "documentary", "investigation", "forensic", "mystery", "detective", "cold case", "interrogation", "suspect", "verdict", "biography"
+],
+
+  "asmr": [
+    "whispering", "tingles", "tapping", "scratching", "relaxation", "sleep aid", "trigger", "microphone", "ambient", "satisfying"
+],
+
+  "real_estate": [
+    "property", "mansion", "apartment", "mortgage", "house tour", "broker", "investing", "architecture", "renovation", "luxury living"
+],
+
+  "spirituality": [
+    "meditation", "astrology", "tarot", "mindfulness", "manifestation", "yoga", "zodiac", "philosophy", "enlightenment", "healing"
+],
+
+  "parenting": [
+    "toddler", "newborn", "breastfeeding", "baby food", "pediatrician", "stroller", "diaper", "homeschooling", "nursery", "childcare"
+],
+
+  "gardening": [
+    "hydroponics", "fertilizer", "greenhouse", "succulents", "harvest", "soil", "pruning", "botany", "seeds", "landscaping"
+],
+
+  "photography": [
+    "dslr", "mirrorless", "aperture", "shutter speed", "cinematic", "lighting", "drone", "lightroom", "photoshop", "lens"
+],
+
+  "books_literature": [
+    "audiobook", "novel", "poetry", "bestseller", "review", "bookshelf", "author", "fiction", "biography", "publishing"
+],
+
+  "career_jobs": [
+    "resume", "interview tips", "freelancing", "remote work", "linkedin", "salary", "recruiter", "cv", "internship", "productivity"
+],
+
+  "language_learning": [
+    "polyglot", "vocabulary", "grammar", "accent", "fluency", "pronunciation", "linguistics", "translation", "bilingual", "esl"
+],
+
+  "self_improvement": [
+    "habits", "discipline", "motivation", "stoicism", "time management", "focus", "confidence", "goal setting", "reading", "routine"
+],
+
+  "space_exploration": [
+    "nasa", "spacex", "rocket", "mars", "astronaut", "telescope", "satellite", "orbit", "universe", "astrophysics"
+],
+
+  "military_history": [
+    "warfare", "tactics", "weaponry", "aircraft carrier", "submarine", "battles", "tank", "soldier", "strategy", "fortress"
+],
+
+  "outdoor_survival": [
+    "camping", "backpacking", "bushcraft", "hiking", "shelter", "wildness", "foraging", "gear review", "climbing", "campfire"
+],
+
+  "architecture_design": [
+    "skyscraper", "blueprint", "interior design", "urban planning", "construction", "minimalist home", "brutalis", "facade", "monument", "sketch"
+],
+
+  "gadgets_reviews": [
+    "smartphone", "unboxing", "smartwatch", "earbuds", "laptop", "review", "benchmark", "specifications", "unboxing", "tech setup"
+],
+
+  "fishing_hunting": [
+    "angling", "kayak fishing", "lure", "bass fishing", "archery", "wildgame", "tracking", "camping", "boating", "trapping"
+],
+
+  "home_improvement": [
+    "diy renovation", "drywall", "painting tips", "flooring", "kitchen remodel", "plumbing", "carpentry", "smart home", "furniture", "deck building"
+],
+
+  "dance_performing": [
+    "choreography", "ballet", "hiphop", "breakdance", "contemporary", "tutorial", "stage", "performance", "audition", "musical"
+],
+
+  "economy_market": [
+    "macroeconomics", "gdp", "stock market", "trade", "recession", "commerce", "central bank", "fiscal policy", "commodities", "global trade"
+],
+
+  "psychology": [
+    "behavior", "cognitive", "therapy", "neuroscience", "subconscious", "emotions", "mental health", "personality", "trauma", "perception"
+],
+
+  "philosophy": [
+    "stoicism", "existentialism", "ethics", "logic", "metaphysics", "epistemology", "socrates", "nietzsche", "debate", "wisdom"
+],
+
+  "fitness_bodybuilding": [
+    "workout", "gym", "calisthenics", "powerlifting", "muscle", "supplements", "diet", "cardio", "personal trainer", "abs"
+],
+
+  "mental_health": [
+    "anxiety", "depression", "meditation", "mindfulness", "stress relief", "therapy", "self-care", "burnout", "coping mechanisms", "healing"
+],
+
+  "history_documentary": [
+    "ancient rome", "world war", "archaeology", "egypt", "empire", "medieval", "biography", "revolution", "monarchy", "civil war"
+],
+
+  "baking_pastry": [
+    "croissant", "sourdough", "cake decorating", "dessert", "macarons", "chocolate", "pastry chef", "oven", "yeast", "icing"
+]
+}

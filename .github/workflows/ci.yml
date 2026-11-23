@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dashboard-and-contracts:
+    runs-on: ubuntu-latest
+    env:
+      DJANGO_USE_SQLITE: "1"
+      DJANGO_DEBUG: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements-ci.txt
+            requirements-web.txt
+      - name: Install dashboard and test dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements-ci.txt
+      - name: Validate Django schema and configuration
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+      - name: Test dashboard, purchase intent and recommendation rules
+        run: |
+          python manage.py test insights.tests -v 2
+          pytest -q insights/tests/test_purchase_intent.py insights/tests/test_recommendations.py tests/test_product_pipeline_contract.py tests/test_db_handler_configuration.py
+      - name: Validate operational entry points without consuming quota or GPU
+        run: |
+          python run_product_pipeline.py --dry-run
+          python -m py_compile run_product_pipeline.py video_short_ingestion.py channel_discovery.py airflow/dags/social_affiliate_product_pipeline.py airflow/dags/channel_discovery_manual.py

@@ -1,0 +1,66 @@
+"""Operational data path: metadata -> comments -> NLP -> intent -> affiliate.
+
+Channel discovery intentionally does not appear in this DAG. It is a
+quota-expensive, separately triggered task in ``channel_discovery_manual``.
+NLP models require a GPU worker. Set ``NLP_PIPELINE_COMMAND`` to an approved
+remote/GPU-worker command; the lightweight Airflow container never pretends to
+run Qwen on CPU.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pendulum
+from airflow import DAG
+from airflow.operators.bash import BashOperator
+
+
+PROJECT_ROOT = "/opt/project"
+COMMON_ENV = {
+    "PROJECT_ROOT": PROJECT_ROOT,
+}
+
+with DAG(
+    dag_id="social_affiliate_product_pipeline",
+    description="Video/Short -> comments -> GPU NLP -> purchase intent -> affiliate.",
+    start_date=pendulum.datetime(2026, 11, 23, tz="Asia/Ho_Chi_Minh"),
+    schedule="0 */6 * * *",
+    catchup=False,
+    default_args={"retries": 1, "retry_delay": timedelta(minutes=10)},
+    tags=["youtube", "nlp", "affiliate", "quota-aware"],
+) as dag:
+    ingest_metadata = BashOperator(
+        task_id="ingest_videos_and_shorts",
+        bash_command=f"cd {PROJECT_ROOT} && python video_short_ingestion.py",
+        env=COMMON_ENV,
+        append_env=True,
+    )
+
+    ingest_comments = BashOperator(
+        task_id="ingest_comments_from_vn_channels",
+        bash_command=f"cd {PROJECT_ROOT} && python run_comments_by_channel.py",
+        env=COMMON_ENV,
+        append_env=True,
+    )
+
+    run_gpu_nlp = BashOperator(
+        task_id="run_gpu_nlp_cascade",
+        bash_command=(
+            'test -n "$NLP_PIPELINE_COMMAND" || '
+            '{ echo "NLP_PIPELINE_COMMAND is required: configure a GPU worker command/webhook."; exit 2; }; '
+            f"cd {PROJECT_ROOT} && eval \"$NLP_PIPELINE_COMMAND\""
+        ),
+        env=COMMON_ENV,
+        append_env=True,
+        execution_timeout=timedelta(hours=12),
+    )
+
+    build_intent_and_recommendations = BashOperator(
+        task_id="build_purchase_intent_and_affiliate_recommendations",
+        bash_command=f"cd {PROJECT_ROOT} && python manage.py process_purchase_intent",
+        env=COMMON_ENV,
+        append_env=True,
+    )
+
+    ingest_metadata >> ingest_comments >> run_gpu_nlp >> build_intent_and_recommendations

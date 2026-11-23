@@ -1,0 +1,52 @@
+# Render hosts the Django dashboard and PostgreSQL only.  The GPU NLP cascade
+# remains an external worker that writes to this same database via DATABASE_URL.
+databases:
+  - name: social-affiliate-postgres
+    plan: free
+    databaseName: affiliate_platform
+    user: affiliate
+
+envVarGroups:
+  - name: django-production-settings
+    envVars:
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_SECURE_COOKIES
+        value: "1"
+      - key: DATABASE_SSL_REQUIRE
+        value: "1"
+      - key: SECRET_KEY
+        generateValue: true
+
+services:
+  - type: web
+    name: social-affiliate-dashboard
+    runtime: python
+    plan: free
+    buildCommand: bash scripts/build_web.sh
+    startCommand: python -m gunicorn affiliate_platform.wsgi:application --bind 0.0.0.0:$PORT --workers ${WEB_CONCURRENCY:-2}
+    healthCheckPath: /health/
+    envVars:
+      - fromGroup: django-production-settings
+      - key: DATABASE_URL
+        fromDatabase:
+          name: social-affiliate-postgres
+          property: connectionString
+      - key: WEB_CONCURRENCY
+        value: "2"
+
+  # This is idempotent: it only refreshes intent/recommendations from the
+  # latest completed NLP run already written by the GPU worker.
+  - type: cron
+    name: social-affiliate-intent-refresh
+    runtime: python
+    plan: free
+    schedule: "15 */6 * * *"
+    buildCommand: pip install -r requirements-web.txt
+    startCommand: python manage.py process_purchase_intent
+    envVars:
+      - fromGroup: django-production-settings
+      - key: DATABASE_URL
+        fromDatabase:
+          name: social-affiliate-postgres
+          property: connectionString

@@ -1,0 +1,103 @@
+name: social-affiliate-platform
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-affiliate_platform}
+      POSTGRES_USER: ${POSTGRES_USER:-affiliate}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-affiliate_local_only}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-affiliate}:${POSTGRES_PASSWORD:-affiliate_local_only}@postgres:5432/${POSTGRES_DB:-affiliate_platform}
+      DJANGO_DEBUG: "1"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      DJANGO_SECURE_COOKIES: "0"
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  airflow-init:
+    profiles: ["orchestration"]
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    environment: &airflow_environment
+      PROJECT_ROOT: /opt/project
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:-affiliate_platform}
+      DB_USER: ${POSTGRES_USER:-affiliate}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-affiliate_local_only}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-affiliate}:${POSTGRES_PASSWORD:-affiliate_local_only}@postgres:5432/${POSTGRES_DB:-affiliate_platform}
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-affiliate}:${POSTGRES_PASSWORD:-affiliate_local_only}@postgres:5432/airflow
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+      PYTHONPATH: /opt/project
+    env_file:
+      - .env
+    volumes: &airflow_volumes
+      - ./:/opt/project
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - airflow_logs:/opt/airflow/logs
+    command: bash -c "airflow db migrate"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  airflow-api-server:
+    profiles: ["orchestration"]
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    environment: *airflow_environment
+    env_file:
+      - .env
+    volumes: *airflow_volumes
+    command: api-server
+    ports:
+      - "8080:8080"
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  airflow-scheduler:
+    profiles: ["orchestration"]
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    environment: *airflow_environment
+    env_file:
+      - .env
+    volumes: *airflow_volumes
+    command: scheduler
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  airflow_logs:

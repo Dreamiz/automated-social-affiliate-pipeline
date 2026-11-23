@@ -1,0 +1,8 @@
+# Lightweight production dependencies for the Django dashboard on Render.
+# NLP model inference stays on the separately provisioned GPU worker.
+Django==5.2.9
+dj-database-url==2.3.0
+gunicorn==23.0.0
+psycopg2-binary==2.9.11
+python-dotenv==1.1.1
+whitenoise==6.9.0

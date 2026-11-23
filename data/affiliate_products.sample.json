@@ -1,0 +1,32 @@
+[
+  {
+    "external_id": "demo-tech-laptop",
+    "name": "Laptop phục vụ học tập và làm việc",
+    "brand": "Demo catalog",
+    "category": "technology",
+    "description": "Mẫu catalog minh họa cho comment liên quan laptop, học tập và công việc.",
+    "keywords": "laptop, máy tính, notebook, dell, macbook, học tập, làm việc, ram, ssd",
+    "catalog_source": "demo",
+    "is_active": true
+  },
+  {
+    "external_id": "demo-tech-audio",
+    "name": "Tai nghe không dây",
+    "brand": "Demo catalog",
+    "category": "technology",
+    "description": "Mẫu catalog minh họa cho nội dung âm thanh, nghe nhạc và học online.",
+    "keywords": "tai nghe, headphone, earbuds, âm thanh, nghe nhạc, microphone",
+    "catalog_source": "demo",
+    "is_active": true
+  },
+  {
+    "external_id": "demo-fitness-accessory",
+    "name": "Phụ kiện tập luyện tại nhà",
+    "brand": "Demo catalog",
+    "category": "fitness",
+    "description": "Mẫu catalog minh họa cho nội dung thể thao và tập luyện.",
+    "keywords": "tập luyện, gym, yoga, tạ, thảm, thể thao, bài tập",
+    "catalog_source": "demo",
+    "is_active": true
+  }
+]

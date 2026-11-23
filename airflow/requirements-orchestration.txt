@@ -1,0 +1,9 @@
+# The orchestration image intentionally excludes Torch/Qwen weights.
+# It schedules the GPU NLP worker through a configurable command/service.
+Django==5.2.9
+dj-database-url==2.3.0
+psycopg2-binary==2.9.11
+python-dotenv==1.1.1
+google-api-python-client==2.153.0
+google-auth==2.41.1
+requests==2.32.3

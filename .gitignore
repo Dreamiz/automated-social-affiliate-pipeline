@@ -1,0 +1,53 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Python virtual environments and caches
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime output and logs
+outputs/
+output/
+*.log
+*.out
+airflow/logs/
+staticfiles/*
+
+# Local build caches and visual-render intermediates. Source scripts and final
+# report files remain on disk; these generated previews are not deployment code.
+node_modules/
+dbt_venv/
+.chart-data-*/
+.codex-*/
+.codex-*.txt
+
+# Local datasets and generated dumps
+channels_info.json
+*.csv
+*.parquet
+*.sqlite
+*.db
+*.zip
+*.exe
+
+# Personal/local report exports are preserved locally, not pushed by default.
+/2374802010413_BaoCao.pdf
+/Anh_HuongLuyen_MoHinh_Bang_GPU_T4.docx
+/HK261_KeHoach_QuyTrinh_ThucHien_DATN_Final.xlsx
+/ChatGPT Image 20_50_27 8 thg 10, 2026.png
+
+# Local IDE and OS files
+.vscode/
+.idea/
+*.code-workspace
+.DS_Store
+Thumbs.db
