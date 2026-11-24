@@ -607,17 +607,24 @@ dbt --version
 ```
 
 Airflow vận hành qua Docker Linux và không cài vào `venv` ML. Compose chính thức
-của đồ án là `docker-compose.yml` ở thư mục gốc:
+của đồ án là `docker-compose.yml` ở thư mục gốc. Render Blueprint **không** chạy
+Airflow; Render chỉ host Django dashboard và PostgreSQL. Vì vậy Airflow chỉ chạy
+khi Docker Desktop đang mở ở chế độ Linux containers và profile `orchestration`
+được bật ở máy/worker vận hành:
 
 ```powershell
 # Dashboard Django + PostgreSQL
 docker compose up --build
 
-# Dashboard + PostgreSQL + Airflow
-docker compose --profile orchestration up --build
+# Dashboard + PostgreSQL + Airflow (chạy nền)
+docker compose --profile orchestration up --build -d
+docker compose --profile orchestration ps
 ```
 
-Sau khi Airflow chạy, có hai DAG độc lập:
+Mở `http://127.0.0.1:8080`, đăng nhập Airflow và bật DAG chính khi đã xác nhận
+quota/GPU. DAG mới được tạo ở trạng thái pause để không vô tình tiêu YouTube
+quota; scheduler chỉ tạo run sau khi DAG được unpause. Sau khi Airflow chạy, có
+hai DAG độc lập:
 
 - `social_affiliate_product_pipeline`: `Video/Short → comment → GPU NLP →
   purchase intent → affiliate`. Không có discovery kênh.
@@ -724,8 +731,12 @@ khởi tạo dài hạn.
 
 Dashboard tự ẩn các Channel chưa có Video/Short khỏi bảng để tránh loãng, nhưng
 không xóa chúng khỏi PostgreSQL. Ô tìm kiếm Channel hỗ trợ tên/Channel ID; ô ở
-danh sách Video hoặc Short hỗ trợ tiêu đề/Video ID. Kết quả tìm kiếm vẫn giữ
-phân trang và không ảnh hưởng bất kỳ dữ liệu nguồn nào.
+danh sách Video hoặc Short hỗ trợ tiêu đề/Video ID. Trên dashboard, tìm kiếm tự
+áp dụng sau khoảng 400 ms khi người dùng dừng gõ (nút tìm kiếm vẫn dùng được khi
+tắt JavaScript). Bộ lọc này đồng thời giới hạn bảng Channel, phạm vi
+Video/Short, các chỉ số purchase intent và danh sách gợi ý affiliate; không ảnh
+hưởng bất kỳ dữ liệu nguồn nào. Django Admin dùng cùng giao diện màu YouTube/
+Shopee và có nút **Về dashboard**.
 
 ### Render, GitHub Actions và giới hạn GPU
 

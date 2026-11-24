@@ -121,30 +121,40 @@ def latest_run_overview() -> dict[str, Any] | None:
     return {"run_id": run_id, **{key: _as_int(value) for key, value in summary.items()}}
 
 
-def fetch_corpus_scope(country: str = "VN") -> dict[str, Any]:
-    """Return source coverage, not a bare global count, for the dashboard header."""
+def fetch_corpus_scope(country: str = "VN", *, search: str = "") -> dict[str, Any]:
+    """Return displayed-source coverage, optionally scoped to a channel search."""
     country = (country or "VN").upper()
+    search = _normalise_search(search)
+    search_pattern = f"%{search}%"
     try:
         row = _query_one(
             """
+            WITH matching_channels AS (
+                SELECT channel.channel_id
+                FROM youtube_channels channel
+                WHERE UPPER(COALESCE(channel.country, '')) = %s
+                  AND (
+                      %s = ''
+                      OR channel.name ILIKE %s
+                      OR channel.channel_id ILIKE %s
+                  )
+            ),
+            displayed_channels AS (
+                SELECT channel.channel_id
+                FROM matching_channels channel
+                WHERE EXISTS (SELECT 1 FROM videos video WHERE video.channel_id = channel.channel_id)
+                   OR EXISTS (SELECT 1 FROM youtube_shorts short WHERE short.channel_id = channel.channel_id)
+            )
             SELECT
-                (SELECT COUNT(*) FROM youtube_channels channel
-                 WHERE UPPER(COALESCE(channel.country, '')) = %s
-                   AND (
-                       EXISTS (SELECT 1 FROM videos video WHERE video.channel_id = channel.channel_id)
-                       OR EXISTS (SELECT 1 FROM youtube_shorts short WHERE short.channel_id = channel.channel_id)
-                   )) AS channel_count,
+                (SELECT COUNT(*) FROM displayed_channels) AS channel_count,
                 (SELECT COUNT(*) FROM videos video
-                 INNER JOIN youtube_channels channel ON channel.channel_id = video.channel_id
-                 WHERE UPPER(COALESCE(channel.country, '')) = %s) AS video_count,
+                 INNER JOIN displayed_channels channel ON channel.channel_id = video.channel_id) AS video_count,
                 (SELECT COUNT(*) FROM youtube_shorts short
-                 INNER JOIN youtube_channels channel ON channel.channel_id = short.channel_id
-                 WHERE UPPER(COALESCE(channel.country, '')) = %s) AS short_count,
+                 INNER JOIN displayed_channels channel ON channel.channel_id = short.channel_id) AS short_count,
                 (SELECT COUNT(*) FROM youtube_comments comment
-                 INNER JOIN youtube_channels channel ON channel.channel_id = comment.channel_id
-                 WHERE UPPER(COALESCE(channel.country, '')) = %s) AS comment_count
+                 INNER JOIN displayed_channels channel ON channel.channel_id = comment.channel_id) AS comment_count
             """,
-            [country, country, country, country],
+            [country, search, search_pattern, search_pattern],
         )
     except DatabaseError:
         return {
@@ -164,6 +174,42 @@ def fetch_corpus_scope(country: str = "VN") -> dict[str, Any]:
         "short_count": _as_int(row.get("short_count")),
         "comment_count": _as_int(row.get("comment_count")),
     }
+
+
+def fetch_matching_channel_ids(country: str = "VN", *, search: str = "") -> list[str] | None:
+    """Return all displayed channel IDs matching an explorer query.
+
+    ``None`` deliberately means no query filter.  An empty list means a query was
+    supplied but found no eligible Channel, so callers can distinguish the two
+    cases when filtering optional intent/recommendation records.
+    """
+    search = _normalise_search(search)
+    if not search:
+        return None
+
+    country = (country or "VN").upper()
+    search_pattern = f"%{search}%"
+    try:
+        rows = _query_rows(
+            """
+            SELECT channel.channel_id
+            FROM youtube_channels channel
+            WHERE UPPER(COALESCE(channel.country, '')) = %s
+              AND (
+                  channel.name ILIKE %s
+                  OR channel.channel_id ILIKE %s
+              )
+              AND (
+                  EXISTS (SELECT 1 FROM videos video WHERE video.channel_id = channel.channel_id)
+                  OR EXISTS (SELECT 1 FROM youtube_shorts short WHERE short.channel_id = channel.channel_id)
+              )
+            ORDER BY channel.channel_id ASC
+            """,
+            [country, search_pattern, search_pattern],
+        )
+    except DatabaseError:
+        return []
+    return [str(row["channel_id"]) for row in rows if row.get("channel_id")]
 
 
 def fetch_channel_page(

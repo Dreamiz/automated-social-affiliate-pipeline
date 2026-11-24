@@ -20,6 +20,7 @@ from .services.pipeline_repository import (
     fetch_content_page,
     fetch_content_sentiment,
     fetch_corpus_scope,
+    fetch_matching_channel_ids,
     latest_completed_run_id,
     latest_run_overview,
 )
@@ -41,12 +42,17 @@ def _intent_metrics(queryset):
     }
 
 
-def _assessment_dashboard_data(run_id: str | None) -> tuple[dict[str, int], list[PurchaseIntentAssessment], int]:
-    """Read optional post-NLP records without making the raw explorer unavailable."""
+def _assessment_dashboard_data(
+    run_id: str | None,
+    channel_ids: list[str] | None = None,
+) -> tuple[dict[str, int], list[PurchaseIntentAssessment], int]:
+    """Read optional post-NLP records, optionally constrained to searched Channels."""
     try:
         assessments = PurchaseIntentAssessment.objects.all()
         if run_id:
             assessments = assessments.filter(run_id=run_id)
+        if channel_ids is not None:
+            assessments = assessments.filter(channel_id__in=channel_ids)
         metrics = _intent_metrics(assessments)
         high_intent = list(
             assessments.filter(intent_label__in=("READY_TO_BUY", "CONSIDERING"))
@@ -231,8 +237,12 @@ def dashboard(request):
     """Dashboard landing page: operational scope first, then channel drill-down."""
     overview = latest_run_overview()
     run_id = request.GET.get("run_id") or (overview or {}).get("run_id")
-    scope = fetch_corpus_scope(DEFAULT_COUNTRY)
     search_query = _requested_search(request)
+    scope = fetch_corpus_scope(DEFAULT_COUNTRY, search=search_query)
+    matching_channel_ids = fetch_matching_channel_ids(
+        DEFAULT_COUNTRY,
+        search=search_query,
+    )
     channel_page = fetch_channel_page(
         run_id=run_id,
         country=DEFAULT_COUNTRY,
@@ -242,7 +252,10 @@ def dashboard(request):
     )
     _enrich_channel_intent_metrics(channel_page["items"], run_id)
 
-    intent_metrics, high_intent, assessment_count = _assessment_dashboard_data(run_id)
+    intent_metrics, high_intent, assessment_count = _assessment_dashboard_data(
+        run_id,
+        matching_channel_ids,
+    )
 
     total_pages = max(1, ceil(channel_page["total"] / channel_page["page_size"]))
     return render(request, "insights/dashboard.html", {
@@ -387,18 +400,26 @@ def catalog(request):
 def summary_api(request):
     overview = latest_run_overview() or {}
     run_id = overview.get("run_id")
-    intent_metrics, _, _ = _assessment_dashboard_data(run_id)
+    search_query = _requested_search(request)
+    matching_channel_ids = fetch_matching_channel_ids(
+        DEFAULT_COUNTRY,
+        search=search_query,
+    )
+    intent_metrics, _, _ = _assessment_dashboard_data(run_id, matching_channel_ids)
     try:
         assessments = PurchaseIntentAssessment.objects.all()
         if run_id:
             assessments = assessments.filter(run_id=run_id)
+        if matching_channel_ids is not None:
+            assessments = assessments.filter(channel_id__in=matching_channel_ids)
         eligible_comments = assessments.filter(affiliate_eligible=True).count()
         review_required = assessments.filter(requires_review=True).count()
     except DatabaseError:
         eligible_comments = 0
         review_required = 0
     return JsonResponse({
-        "scope": fetch_corpus_scope(DEFAULT_COUNTRY),
+        "search": search_query,
+        "scope": fetch_corpus_scope(DEFAULT_COUNTRY, search=search_query),
         "nlp": overview,
         "intent": intent_metrics,
         "affiliate": {

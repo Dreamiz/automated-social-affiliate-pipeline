@@ -3,35 +3,30 @@
 {% block content %}
 <section class="hero dashboard-hero">
   <div>
-    <p class="eyebrow">YOUTUBE → NLP → AFFILIATE</p>
     <h1>Phân tích phản hồi theo từng kênh, Video và Short.</h1>
     <p class="hero-copy">Bắt đầu từ kênh Việt Nam, mở danh sách nội dung, rồi đi tới dữ liệu bình luận, kết quả NLP và gợi ý sản phẩm có căn cứ.</p>
   </div>
   <div class="hero-actions">
     <a class="outline-button" href="{% url 'catalog' %}">Mở catalog sản phẩm</a>
-    <a class="admin-button" href="/admin/insights/affiliateproduct/">Cập nhật catalog</a>
+    {% if request.user.is_staff %}<a class="admin-button" href="/admin/insights/affiliateproduct/">Cập nhật catalog</a>{% endif %}
   </div>
 </section>
 
 <section class="flow-strip" aria-label="Phạm vi dữ liệu hiện tại">
   <article>
-    <span class="flow-kicker">Kênh đang hiển thị</span>
+    <span class="flow-kicker">{% if search_query %}Kênh khớp tìm kiếm{% else %}Kênh Việt Nam{% endif %}</span>
     <strong>{{ scope.channel_count }} kênh {{ scope.country }}</strong>
-    <small>Chỉ Channel có Video/Short và <code>snippet.country = VN</code>.</small>
   </article>
   <article>
-    <span class="flow-kicker">Nội dung có thể mở</span>
+    <span class="flow-kicker">Nội dung</span>
     <strong>{{ scope.video_count }} Video · {{ scope.short_count }} Shorts</strong>
-    <small>Chạm vào số Video/Short trong bảng để xem từng nội dung.</small>
   </article>
   <article>
     <span class="flow-kicker">NLP & intent</span>
     {% if overview %}
-      <strong>Run đã hoàn tất</strong>
-      <small>{{ overview.total_comments }} bình luận đã có nhãn trong run <code>{{ overview.run_id }}</code>.</small>
+      <strong>{{ assessment_count }} nhận định{% if search_query %} phù hợp{% endif %}</strong>
     {% else %}
       <strong>Đang chờ kết quả cascade</strong>
-      <small>Raw corpus vẫn xem được ngay; nhãn và intent sẽ tự hiện khi GPU worker hoàn tất.</small>
     {% endif %}
   </article>
 </section>
@@ -41,16 +36,16 @@
     <div>
       <p class="eyebrow">CHANNEL EXPLORER</p>
       <h2>Kênh Việt Nam có nội dung đã thu thập</h2>
-      <p class="muted">Chỉ hiển thị kênh có ít nhất một Video hoặc Short. Kênh rỗng vẫn được giữ nguyên trong PostgreSQL để đồng bộ và tái lập dữ liệu.</p>
     </div>
     <span class="table-count">Trang {{ channel_page.page }} / {{ total_pages }}</span>
   </div>
-  <form class="explorer-search" method="get" role="search" aria-label="Tìm kiếm kênh">
+  <form class="explorer-search" method="get" role="search" aria-label="Tìm kiếm kênh" data-live-search>
     {% if run_id %}<input type="hidden" name="run_id" value="{{ run_id }}">{% endif %}
     <label for="channel-search">Tìm kênh</label>
     <input id="channel-search" name="q" type="search" value="{{ search_query }}" placeholder="Tên hoặc Channel ID" maxlength="100">
     <button class="search-button" type="submit">Tìm kiếm</button>
     {% if search_query %}<a class="outline-button" href="{% url 'dashboard' %}{% if run_id %}?run_id={{ run_id|urlencode }}{% endif %}">Xóa lọc</a>{% endif %}
+    <span class="search-status" aria-live="polite"></span>
   </form>
   {% if channel_page.items %}
     <div class="table-wrap channel-table-wrap" role="region" aria-label="Bảng kênh Việt Nam" tabindex="0">
@@ -124,17 +119,15 @@
       <div><span>Chưa có ý định</span><b class="bar no-intent" style="--bar: {{ intent_metrics.no_intent }}"></b><strong>{{ intent_metrics.no_intent }}</strong></div>
     </div>
   </article>
-  <article class="panel model-note">
-    <p class="eyebrow">MODEL SCOPE</p>
-    <h2>Hiển thị đúng mô hình đang chạy</h2>
-    <p>Trang chi tiết dùng biểu đồ từ dữ liệu đã lưu và content-based matching. Không gắn nhãn “SVM/KNN” giả: hệ thống hiện tại sử dụng PhoBERT + Qwen cascade, rồi xếp hạng theo từ khóa/nội dung.</p>
-    <p class="catalog-note"><strong>{{ catalog_count }}</strong> sản phẩm active trong catalog do chủ đồ án quản trị.</p>
+  <article class="panel catalog-summary">
+    <p class="eyebrow">AFFILIATE CATALOG</p>
+    <strong>{{ catalog_count }} sản phẩm active</strong>
   </article>
 </section>
 
 {% if high_intent %}
 <section class="panel table-panel compact-table-panel">
-  <div class="panel-heading"><div><p class="eyebrow">ƯU TIÊN XỬ LÝ</p><h2>Bình luận có tín hiệu mua gần nhất</h2></div><span>{{ high_intent|length }} dòng</span></div>
+  <div class="panel-heading"><div><p class="eyebrow">ƯU TIÊN XỬ LÝ</p><h2>{% if search_query %}Gợi ý theo kênh khớp tìm kiếm{% else %}Bình luận có tín hiệu mua gần nhất{% endif %}</h2></div><span>{{ high_intent|length }} dòng</span></div>
   <div class="table-wrap" role="region" aria-label="Bình luận có tín hiệu mua" tabindex="0"><table>
     <thead><tr><th>Ý định</th><th>Score</th><th>Bình luận</th><th>Gợi ý content-based</th><th>Trạng thái</th></tr></thead>
     <tbody>
@@ -151,4 +144,28 @@
   </table></div>
 </section>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    const form = document.querySelector('[data-live-search]');
+    const input = form?.querySelector('input[name="q"]');
+    const status = form?.querySelector('.search-status');
+    if (!form || !input) return;
+
+    let timer;
+    const submitSearch = () => {
+      if (status) status.textContent = 'Đang cập nhật…';
+      if (typeof form.requestSubmit === 'function') form.requestSubmit();
+      else form.submit();
+    };
+    const scheduleSearch = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(submitSearch, 400);
+    };
+    input.addEventListener('input', scheduleSearch);
+    input.addEventListener('search', scheduleSearch);
+  })();
+</script>
 {% endblock %}

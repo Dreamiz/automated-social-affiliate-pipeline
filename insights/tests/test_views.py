@@ -6,6 +6,8 @@ from django.test import TestCase
 from django.urls import reverse
 
 from insights.access import DASHBOARD_VIEWER_GROUP, ensure_dashboard_roles
+from insights.models import PurchaseIntentAssessment
+from insights.views import _assessment_dashboard_data
 
 
 class DashboardViewTests(TestCase):
@@ -59,8 +61,10 @@ class DashboardViewTests(TestCase):
     @patch("insights.views.fetch_channel_page")
     @patch("insights.views.fetch_corpus_scope")
     @patch("insights.views.latest_run_overview")
+    @patch("insights.views.fetch_matching_channel_ids", return_value=["UC-test"])
     def test_dashboard_renders_channel_drilldown_table(
         self,
+        fetch_matching_channel_ids,
         latest_run_overview,
         fetch_corpus_scope,
         fetch_channel_page,
@@ -106,7 +110,60 @@ class DashboardViewTests(TestCase):
         assert reverse("channel_content", args=["UC-test", "video"]) in body
         assert "Intent / affiliate" in body
         assert 'name="q"' in body
+        assert "data-live-search" in body
+        assert "YOUTUBE → NLP → AFFILIATE" not in body
+        assert "Copyright © HA THE QUAN" in body
+        assert "Cập nhật catalog" not in body
         assert fetch_channel_page.call_args.kwargs["search"] == "Kênh kiểm thử"
+        assert fetch_corpus_scope.call_args.kwargs["search"] == "Kênh kiểm thử"
+        assert fetch_matching_channel_ids.call_args.kwargs["search"] == "Kênh kiểm thử"
+
+    def test_django_admin_uses_project_theme_and_has_dashboard_return_link(self):
+        admin = get_user_model().objects.create_superuser(
+            username="dashboard-admin",
+            password="test-password",
+            email="admin@example.test",
+        )
+        self.client.force_login(admin)
+
+        response = self.client.get(reverse("admin:index"))
+
+        assert response.status_code == 200
+        body = response.content.decode()
+        assert "admin-theme.css" in body
+        assert "Về dashboard" in body
+
+    def test_search_scope_limits_intent_and_recommendation_rows_to_matching_channels(self):
+        PurchaseIntentAssessment.objects.create(
+            run_id="run-search-scope",
+            comment_id="comment-match",
+            channel_id="UC-match",
+            comment_text="Tôi muốn mua sản phẩm này.",
+            final_sentiment="POS",
+            intent_label="READY_TO_BUY",
+            intent_score=92,
+            confidence="0.910",
+        )
+        PurchaseIntentAssessment.objects.create(
+            run_id="run-search-scope",
+            comment_id="comment-other",
+            channel_id="UC-other",
+            comment_text="Chưa có nhu cầu mua.",
+            final_sentiment="NEG",
+            intent_label="NO_INTENT",
+            intent_score=8,
+            confidence="0.880",
+        )
+
+        metrics, high_intent, assessment_count = _assessment_dashboard_data(
+            "run-search-scope",
+            ["UC-match"],
+        )
+
+        assert assessment_count == 1
+        assert metrics["ready_to_buy"] == 1
+        assert metrics["no_intent"] == 0
+        assert [item.comment_id for item in high_intent] == ["comment-match"]
 
     @patch("insights.views.fetch_content_page")
     @patch("insights.views.fetch_channel")
