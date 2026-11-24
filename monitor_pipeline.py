@@ -284,18 +284,23 @@ def progress_bar(percent: float, width: int = 36) -> str:
 
 
 def display_state(task_status: Optional[dict], report: Optional[dict]) -> str:
+    # A previous run report can legitimately remain in outputs/ while a newer
+    # task is still running.  The task status is therefore authoritative when
+    # it is RUNNING/FAILED/COMPLETED; otherwise the CLI would falsely display
+    # COMPLETED during the next long Qwen review.
+    if task_status:
+        state = str(task_status.get("state", "unknown")).upper()
+        if state == "RUNNING":
+            return "RUNNING"
+        if state == "COMPLETED":
+            return "COMPLETED"
+        if state == "FAILED":
+            return "FAILED"
+        if state and state != "UNKNOWN":
+            return state
     if report and report.get("run_finished_at"):
         return "COMPLETED — report kết quả đã được ghi"
-    if not task_status:
-        return "KHÔNG TÌM THẤY TASK STATUS"
-    state = str(task_status.get("state", "unknown")).upper()
-    if state == "RUNNING":
-        return "RUNNING"
-    if state == "COMPLETED":
-        return "COMPLETED"
-    if state == "FAILED":
-        return "FAILED"
-    return state
+    return "KHÔNG TÌM THẤY TASK STATUS"
 
 
 def render(

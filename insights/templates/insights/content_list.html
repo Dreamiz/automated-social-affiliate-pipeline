@@ -1,0 +1,49 @@
+{% extends 'insights/base.html' %}
+{% block title %}{{ content_page.source_name }} · {{ channel.name }} | Social Affiliate Insights{% endblock %}
+{% block content %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <a href="{% url 'dashboard' %}">Kênh & phân tích</a><span>/</span>
+  <a href="{% url 'channel_detail' channel.channel_id %}">{{ channel.name }}</a><span>/</span>
+  <span>{{ content_page.source_name }}</span>
+</nav>
+
+<section class="hero compact">
+  <div>
+    <p class="eyebrow">{{ content_page.source_name|upper }} LIST</p>
+    <h1>{{ content_page.source_name }} của {{ channel.name }}</h1>
+    <p class="hero-copy">Nhấn vào tiêu đề để mở trang phân tích chi tiết. Bảng có thanh cuộn riêng và phân trang để không làm trang kênh quá dài.</p>
+  </div>
+  <a class="outline-button" href="{% url 'channel_detail' channel.channel_id %}">Về kênh</a>
+</section>
+
+<section class="panel table-panel">
+  <div class="panel-heading">
+    <div><p class="eyebrow">CONTENT EXPLORER</p><h2>{{ content_page.total }} {{ content_page.source_name|lower }} có trong corpus</h2></div>
+    <span class="table-count">Trang {{ content_page.page }} / {{ total_pages }}</span>
+  </div>
+  {% if content_page.items %}
+    <div class="table-wrap scroll-table" role="region" aria-label="Danh sách nội dung" tabindex="0"><table>
+      <thead><tr><th>Tiêu đề</th><th>Views</th><th>Likes</th><th>Comments</th><th>Ngày đăng</th><th>Final label</th></tr></thead>
+      <tbody>
+      {% for item in content_page.items %}
+        <tr>
+          <td class="content-title-cell"><a class="content-link" href="{% url 'content_detail' source_type item.video_id %}">{{ item.title }}</a>{% if item.category %}<small>{{ item.category }}</small>{% endif %}</td>
+          <td>{{ item.view_count }}</td>
+          <td>{{ item.like_count }}</td>
+          <td>{{ item.comment_count }}</td>
+          <td>{% if item.published_at %}{{ item.published_at|date:"d/m/Y" }}{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td><span class="sentiment-pill sentiment-{{ item.final_label|lower }}">{{ item.label_display }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <nav class="pagination" aria-label="Phân trang nội dung">
+      {% if content_page.page > 1 %}<a class="outline-button" href="?page={{ content_page.page|add:'-1' }}">Trang trước</a>{% endif %}
+      <span>Hiển thị tối đa {{ content_page.page_size }} dòng/trang; cuộn bảng để xem đầy đủ trang hiện tại.</span>
+      {% if content_page.page < total_pages %}<a class="outline-button" href="?page={{ content_page.page|add:'1' }}">Trang sau</a>{% endif %}
+    </nav>
+  {% else %}
+    <p class="empty-state">Chưa có {{ content_page.source_name|lower }} cho kênh này.</p>
+  {% endif %}
+</section>
+{% endblock %}

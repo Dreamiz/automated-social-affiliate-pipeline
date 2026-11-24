@@ -27,6 +27,13 @@ from db_handler import (
     save_shorts_to_postgres,
     close_db_connection
 )
+from quota_budget import (
+    QuotaBudgetExhausted,
+    close_quota_connection,
+    format_quota_snapshot,
+    quota_snapshot,
+    validate_product_budget,
+)
 
 BATCH_SIZE = 10
 MAX_WORKERS = 5
@@ -86,6 +93,8 @@ def enrich_video_details(youtube_client, video_ids):
 
                 enriched_data[vid] = hours * 3600 + minutes * 60 + seconds
 
+        except QuotaBudgetExhausted:
+            raise
         except Exception as e:
             print(f"      ⚠️ Lỗi lấy duration (Batch ID {i//50 + 1}): {e}")
 
@@ -158,6 +167,10 @@ def worker_fetch_channel(channel, api_key):
 
         return cid, c_name, regular_videos, youtube_shorts
 
+    except QuotaBudgetExhausted:
+        # Do not turn an intentional budget stop into a successful empty
+        # channel.  The caller/Airflow must see the stop and alert the owner.
+        raise
     except Exception as e:
         print(f"      ❌ [LỖI] Kênh {c_name}: {e}")
         return cid, c_name, [], []
@@ -167,6 +180,11 @@ def worker_fetch_channel(channel, api_key):
 # ==========================================
 def pipeline_run():
     pipeline_started = time.perf_counter()
+    # This direct entry point owns the Video/Short half of the shared daily
+    # product budget.  ``run_product_pipeline.py`` sets the same value for its
+    # child process, while this keeps direct execution safe too.
+    os.environ["YOUTUBE_QUOTA_STAGE"] = "metadata"
+    validate_product_budget()
     print("🔌 [DATABASE] Đang thiết lập kết nối...")
     try:
         open_db_connection()
@@ -188,7 +206,14 @@ def pipeline_run():
             "METADATA_CHANNEL_COUNTRY",
             os.getenv("CHANNEL_COUNTRY", "VN"),
         ).strip().upper()
-        channels_data = get_channels_to_crawl(country=metadata_country or None)
+        metadata_channels_per_run = int(os.getenv("METADATA_CHANNELS_PER_RUN", "10"))
+        if metadata_channels_per_run <= 0:
+            raise ValueError("METADATA_CHANNELS_PER_RUN must be positive")
+        print(format_quota_snapshot(quota_snapshot("metadata")))
+        channels_data = get_channels_to_crawl(
+            country=metadata_country or None,
+            limit=metadata_channels_per_run,
+        )
 
         if not channels_data:
             print("🎉 Không có kênh nào cần cào lúc này. Mọi thứ đã Up-to-date!")
@@ -197,7 +222,7 @@ def pipeline_run():
         country_note = metadata_country or "ALL"
         print(
             f"🎯 Tìm thấy {len(channels_data)} kênh cần xử lý "
-            f"(country={country_note})."
+            f"(country={country_note}, limit={metadata_channels_per_run})."
         )
 
         if not API_KEYS:
@@ -227,6 +252,8 @@ def pipeline_run():
 
                     except concurrent.futures.TimeoutError:
                         print(f"      ⚠️ Kênh {current_channel.get('name', 'Unknown')} bị timeout - Bỏ qua.")
+                    except QuotaBudgetExhausted:
+                        raise
                     except Exception as exc:
                         print(f"      ❌ Lỗi xử lý kênh {current_channel.get('name', 'Unknown')}: {exc}")
 
@@ -248,6 +275,7 @@ def pipeline_run():
 
     except Exception as e:
         print(f"❌ [LỖI NGHIÊM TRỌNG TRONG PIPELINE]: {e}")
+        raise
 
     finally:
         print("\n🔌 [DATABASE] Đang đóng kết nối...")
@@ -255,6 +283,12 @@ def pipeline_run():
             close_db_connection()
         except Exception as e:
             print(f"⚠️ [LỖI] Khi đóng kết nối DB: {e}")
+        try:
+            print(format_quota_snapshot(quota_snapshot("metadata")))
+        except Exception as quota_error:
+            print(f"⚠️ [QUOTA] Không đọc được sổ quota: {quota_error}")
+        finally:
+            close_quota_connection()
 
         elapsed = time.perf_counter() - pipeline_started
         print(f"⏱️ [THỜI GIAN] ETL elapsed: {elapsed:.2f}s ({elapsed / 60:.2f} phút)")

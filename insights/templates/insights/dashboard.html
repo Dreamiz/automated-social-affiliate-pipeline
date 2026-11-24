@@ -1,27 +1,108 @@
 {% extends 'insights/base.html' %}
-{% block title %}Dashboard | Social Affiliate Insights{% endblock %}
+{% block title %}Kênh & phân tích | Social Affiliate Insights{% endblock %}
 {% block content %}
-<section class="hero">
+<section class="hero dashboard-hero">
   <div>
-    <p class="eyebrow">VẬN HÀNH ĐỒ ÁN</p>
-    <h1>Phân tích phản hồi và tín hiệu mua hàng</h1>
-    <p>Run gần nhất: <strong>{{ overview.run_id }}</strong></p>
+    <p class="eyebrow">YOUTUBE → NLP → AFFILIATE</p>
+    <h1>Phân tích phản hồi theo từng kênh, Video và Short.</h1>
+    <p class="hero-copy">Bắt đầu từ kênh Việt Nam, mở danh sách nội dung, rồi đi tới dữ liệu bình luận, kết quả NLP và gợi ý sản phẩm có căn cứ.</p>
   </div>
-  <a class="admin-button" href="/admin/insights/affiliateproduct/">Cập nhật catalog</a>
+  <div class="hero-actions">
+    <a class="outline-button" href="{% url 'catalog' %}">Mở catalog sản phẩm</a>
+    <a class="admin-button" href="/admin/insights/affiliateproduct/">Cập nhật catalog</a>
+  </div>
 </section>
 
-<section class="metric-grid" aria-label="Chỉ số NLP">
-  <article class="metric-card"><span>Tổng bình luận</span><strong>{{ overview.total_comments }}</strong></article>
-  <article class="metric-card positive"><span>Tích cực</span><strong>{{ overview.pos_count }}</strong></article>
-  <article class="metric-card negative"><span>Tiêu cực</span><strong>{{ overview.neg_count }}</strong></article>
-  <article class="metric-card neutral"><span>Trung tính</span><strong>{{ overview.neu_count }}</strong></article>
-  <article class="metric-card warning"><span>Sarcasm / mixed</span><strong>{{ overview.sarcasm_count|add:overview.mixed_count }}</strong></article>
-  <article class="metric-card"><span>Cần review</span><strong>{{ overview.review_count }}</strong></article>
+<section class="flow-strip" aria-label="Phạm vi dữ liệu hiện tại">
+  <article>
+    <span class="flow-kicker">Nguồn đã chọn</span>
+    <strong>{{ scope.channel_count }} kênh {{ scope.country }}</strong>
+    <small>Chỉ corpus kênh có <code>snippet.country = VN</code>.</small>
+  </article>
+  <article>
+    <span class="flow-kicker">Nội dung có thể mở</span>
+    <strong>{{ scope.video_count }} Video · {{ scope.short_count }} Shorts</strong>
+    <small>Chạm vào số Video/Short trong bảng để xem từng nội dung.</small>
+  </article>
+  <article>
+    <span class="flow-kicker">NLP & intent</span>
+    {% if overview %}
+      <strong>Run đã hoàn tất</strong>
+      <small>{{ overview.total_comments }} bình luận đã có nhãn trong run <code>{{ overview.run_id }}</code>.</small>
+    {% else %}
+      <strong>Đang chờ kết quả cascade</strong>
+      <small>Raw corpus vẫn xem được ngay; nhãn và intent sẽ tự hiện khi GPU worker hoàn tất.</small>
+    {% endif %}
+  </article>
 </section>
 
-<section class="two-column">
+<section class="panel table-panel channel-panel">
+  <div class="panel-heading channel-heading">
+    <div>
+      <p class="eyebrow">CHANNEL EXPLORER</p>
+      <h2>Kênh Việt Nam theo quy mô và tín hiệu đã xử lý</h2>
+      <p class="muted">Final label là nhãn sentiment chiếm đa số trong run NLP gần nhất; cột cuối là tín hiệu purchase intent/affiliate, không phải dự đoán doanh thu.</p>
+    </div>
+    <span class="table-count">Trang {{ channel_page.page }} / {{ total_pages }}</span>
+  </div>
+  {% if channel_page.items %}
+    <div class="table-wrap channel-table-wrap" role="region" aria-label="Bảng kênh Việt Nam" tabindex="0">
+      <table class="channel-table">
+        <thead>
+          <tr>
+            <th>Channels</th>
+            <th>Videos</th>
+            <th>Shorts</th>
+            <th>Total views</th>
+            <th>Subscribers</th>
+            <th>Final label</th>
+            <th>Intent / affiliate</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for row in channel_page.items %}
+          <tr>
+            <td class="channel-name-cell">
+              <a class="channel-link" href="{% url 'channel_detail' row.channel_id %}">{{ row.name }}</a>
+              {% if row.category %}<small>{{ row.category }}</small>{% endif %}
+              <small>{{ row.comment_count }} bình luận raw</small>
+            </td>
+            <td><a class="count-link video" href="{% url 'channel_content' row.channel_id 'video' %}">{{ row.video_count }}</a></td>
+            <td><a class="count-link short" href="{% url 'channel_content' row.channel_id 'short' %}">{{ row.short_count }}</a></td>
+            <td>{{ row.total_views }}</td>
+            <td>{{ row.subscribers }}</td>
+            <td>
+              <span class="sentiment-pill sentiment-{{ row.final_label|lower }}">{{ row.label_display }}</span>
+              {% if row.labelled_comment_count %}<small>{{ row.labelled_comment_count }} cmt đã gán nhãn</small>{% endif %}
+            </td>
+            <td>
+              {% if row.intent_signal_count %}
+                <strong>{{ row.intent_signal_count }}</strong> tín hiệu mua
+                {% if row.affiliate_ready_count %}<small>{{ row.affiliate_ready_count }} đủ điều kiện gợi ý</small>{% endif %}
+              {% else %}
+                <span class="muted">Chưa có tín hiệu</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <nav class="pagination" aria-label="Phân trang kênh">
+      {% if channel_page.page > 1 %}<a class="outline-button" href="?page={{ channel_page.page|add:'-1' }}">Trang trước</a>{% endif %}
+      <span>{{ channel_page.total }} kênh · hiển thị tối đa {{ channel_page.page_size }} kênh/trang</span>
+      {% if channel_page.page < total_pages %}<a class="outline-button" href="?page={{ channel_page.page|add:'1' }}">Trang sau</a>{% endif %}
+    </nav>
+  {% elif scope.available %}
+    <p class="empty-state">Chưa có kênh VN để hiển thị. Hãy chạy channel discovery riêng hoặc nạp corpus VN trước.</p>
+  {% else %}
+    <p class="empty-state">Dashboard chưa đọc được schema vận hành. Chạy <code>python manage.py bootstrap_operational_schema</code> rồi tải lại trang.</p>
+  {% endif %}
+</section>
+
+<section class="two-column lower-dashboard">
   <article class="panel">
-    <div class="panel-heading"><div><p class="eyebrow">PURCHASE INTENT</p><h2>Phân bố ý định</h2></div><strong>{{ assessment_count }}</strong></div>
+    <div class="panel-heading"><div><p class="eyebrow">PURCHASE INTENT</p><h2>Tín hiệu từ nhãn, không chỉ cảm xúc</h2></div><strong>{{ assessment_count }}</strong></div>
     <div class="intent-bars">
       <div><span>Sẵn sàng mua</span><b class="bar ready" style="--bar: {{ intent_metrics.ready_to_buy }}"></b><strong>{{ intent_metrics.ready_to_buy }}</strong></div>
       <div><span>Đang cân nhắc</span><b class="bar considering" style="--bar: {{ intent_metrics.considering }}"></b><strong>{{ intent_metrics.considering }}</strong></div>
@@ -29,18 +110,18 @@
       <div><span>Chưa có ý định</span><b class="bar no-intent" style="--bar: {{ intent_metrics.no_intent }}"></b><strong>{{ intent_metrics.no_intent }}</strong></div>
     </div>
   </article>
-  <article class="panel pipeline-panel">
-    <p class="eyebrow">AFFILIATE MATCHING</p><h2>Catalog đang hoạt động</h2>
-    <strong class="catalog-number">{{ catalog_count }}</strong>
-    <p>Gợi ý chỉ xuất hiện khi comment có tín hiệu mua rõ ràng và không bị đánh dấu sarcasm/mixed cần rà lại.</p>
-    <a href="{% url 'catalog' %}">Xem catalog</a>
+  <article class="panel model-note">
+    <p class="eyebrow">MODEL SCOPE</p>
+    <h2>Hiển thị đúng mô hình đang chạy</h2>
+    <p>Trang chi tiết dùng biểu đồ từ dữ liệu đã lưu và content-based matching. Không gắn nhãn “SVM/KNN” giả: hệ thống hiện tại sử dụng PhoBERT + Qwen cascade, rồi xếp hạng theo từ khóa/nội dung.</p>
+    <p class="catalog-note"><strong>{{ catalog_count }}</strong> sản phẩm active trong catalog do chủ đồ án quản trị.</p>
   </article>
 </section>
 
-<section class="panel table-panel">
-  <div class="panel-heading"><div><p class="eyebrow">ƯU TIÊN XỬ LÝ</p><h2>Khách hàng tiềm năng</h2></div><span>{{ high_intent|length }} dòng mới nhất</span></div>
-  {% if high_intent %}
-  <div class="table-wrap"><table>
+{% if high_intent %}
+<section class="panel table-panel compact-table-panel">
+  <div class="panel-heading"><div><p class="eyebrow">ƯU TIÊN XỬ LÝ</p><h2>Bình luận có tín hiệu mua gần nhất</h2></div><span>{{ high_intent|length }} dòng</span></div>
+  <div class="table-wrap" role="region" aria-label="Bình luận có tín hiệu mua" tabindex="0"><table>
     <thead><tr><th>Ý định</th><th>Score</th><th>Bình luận</th><th>Gợi ý content-based</th><th>Trạng thái</th></tr></thead>
     <tbody>
     {% for item in high_intent %}
@@ -54,8 +135,6 @@
     {% endfor %}
     </tbody>
   </table></div>
-  {% else %}
-    <p class="empty-state">Chưa có assessment. Sau NLP run, chạy <code>python manage.py process_purchase_intent</code>.</p>
-  {% endif %}
 </section>
+{% endif %}
 {% endblock %}

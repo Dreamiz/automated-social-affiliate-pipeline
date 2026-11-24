@@ -96,7 +96,12 @@ def main() -> None:
             stage_started = time.perf_counter()
             print(f"\n[{position}/{len(selected)}] {stage.upper()}: {' '.join(command)}")
             if not args.dry_run:
-                subprocess.run(command, cwd=PROJECT_DIR, env=environment, check=True)
+                stage_environment = environment.copy()
+                # Reserve one durable half-budget for metadata and the other
+                # for comments even though both are child processes.
+                if stage in {"metadata", "comments"}:
+                    stage_environment["YOUTUBE_QUOTA_STAGE"] = stage
+                subprocess.run(command, cwd=PROJECT_DIR, env=stage_environment, check=True)
             run["stages"].append({
                 "name": stage,
                 "command": command,

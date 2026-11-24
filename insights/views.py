@@ -1,12 +1,32 @@
 from __future__ import annotations
 
+from math import ceil
+from typing import Any
+
 from django.db import DatabaseError, connection
-from django.db.models import Count
-from django.http import JsonResponse
+from django.db.models import Count, Q
+from django.http import Http404, JsonResponse
 from django.shortcuts import render
 
-from .models import AffiliateProduct, PurchaseIntentAssessment
-from .services.pipeline_repository import latest_run_overview
+from .models import AffiliateProduct, AffiliateRecommendation, PurchaseIntentAssessment
+from .services.pipeline_repository import (
+    fetch_channel,
+    fetch_channel_page,
+    fetch_channel_titles,
+    fetch_content_activity,
+    fetch_content_comments,
+    fetch_content_detail,
+    fetch_content_page,
+    fetch_content_sentiment,
+    fetch_corpus_scope,
+    latest_completed_run_id,
+    latest_run_overview,
+)
+from .services.recommendations import rank_products
+
+
+DEFAULT_COUNTRY = "VN"
+CONTENT_PAGE_SIZE = 50
 
 
 def _intent_metrics(queryset):
@@ -20,45 +40,325 @@ def _intent_metrics(queryset):
     }
 
 
-def dashboard(request):
-    overview = latest_run_overview() or {
-        "run_id": "Chưa có NLP run",
-        "total_comments": 0,
-        "pos_count": 0,
-        "neg_count": 0,
-        "neu_count": 0,
-        "sarcasm_count": 0,
-        "mixed_count": 0,
-        "review_count": 0,
-    }
-    selected_run = request.GET.get("run_id") or overview["run_id"]
-    assessments = PurchaseIntentAssessment.objects.all()
-    if selected_run != "Chưa có NLP run":
-        assessments = assessments.filter(run_id=selected_run)
-    intent_metrics = _intent_metrics(assessments)
-    high_intent = list(
-        assessments.filter(intent_label__in=("READY_TO_BUY", "CONSIDERING"))
-        .prefetch_related("recommendations__product")
-        .order_by("-intent_score", "-updated_at")[:20]
-    )
-    for assessment in high_intent:
-        assessment.top_recommendation = next(iter(assessment.recommendations.all()), None)
+def _assessment_dashboard_data(run_id: str | None) -> tuple[dict[str, int], list[PurchaseIntentAssessment], int]:
+    """Read optional post-NLP records without making the raw explorer unavailable."""
+    try:
+        assessments = PurchaseIntentAssessment.objects.all()
+        if run_id:
+            assessments = assessments.filter(run_id=run_id)
+        metrics = _intent_metrics(assessments)
+        high_intent = list(
+            assessments.filter(intent_label__in=("READY_TO_BUY", "CONSIDERING"))
+            .prefetch_related("recommendations__product")
+            .order_by("-intent_score", "-updated_at")[:12]
+        )
+        for assessment in high_intent:
+            assessment.top_recommendation = next(iter(assessment.recommendations.all()), None)
+        return metrics, high_intent, assessments.count()
+    except DatabaseError:
+        return _intent_metrics(PurchaseIntentAssessment.objects.none()), [], 0
 
+
+def _active_catalog_count() -> int:
+    try:
+        return AffiliateProduct.objects.filter(is_active=True).count()
+    except DatabaseError:
+        return 0
+
+
+def _requested_page(request) -> int:
+    try:
+        return max(1, int(request.GET.get("page", "1")))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _selected_run(request) -> str | None:
+    """Allow a historical run only when explicitly supplied; otherwise use latest."""
+    return request.GET.get("run_id") or latest_completed_run_id()
+
+
+def _format_duration(seconds: int) -> str:
+    seconds = max(0, int(seconds or 0))
+    minutes, remaining = divmod(seconds, 60)
+    if minutes:
+        return f"{minutes} phút {remaining:02d} giây"
+    return f"{remaining} giây"
+
+
+def _enrich_channel_intent_metrics(items: list[dict[str, Any]], run_id: str | None) -> None:
+    """Attach optional intent metrics without hiding raw channel data on a fresh DB."""
+    if not run_id or not items:
+        return
+    channel_ids = [str(item.get("channel_id") or "") for item in items]
+    channel_ids = [channel_id for channel_id in channel_ids if channel_id]
+    if not channel_ids:
+        return
+    try:
+        rows = (
+            PurchaseIntentAssessment.objects.filter(run_id=run_id, channel_id__in=channel_ids)
+            .values("channel_id")
+            .annotate(
+                intent_signal_count=Count(
+                    "id",
+                    filter=Q(intent_label__in=("READY_TO_BUY", "CONSIDERING")),
+                ),
+                affiliate_ready_count=Count("id", filter=Q(affiliate_eligible=True)),
+            )
+        )
+        metrics = {row["channel_id"]: row for row in rows}
+    except DatabaseError:
+        return
+    for item in items:
+        values = metrics.get(item.get("channel_id"), {})
+        item["intent_signal_count"] = int(values.get("intent_signal_count", 0) or 0)
+        item["affiliate_ready_count"] = int(values.get("affiliate_ready_count", 0) or 0)
+
+
+def _enrich_comment_intent_metrics(comments: list[dict[str, Any]], run_id: str | None) -> None:
+    if not run_id or not comments:
+        return
+    comment_ids = [str(item.get("comment_id") or "") for item in comments]
+    comment_ids = [comment_id for comment_id in comment_ids if comment_id]
+    if not comment_ids:
+        return
+    try:
+        assessments = PurchaseIntentAssessment.objects.filter(
+            run_id=run_id,
+            comment_id__in=comment_ids,
+        ).only("comment_id", "intent_label", "intent_score", "affiliate_eligible")
+        values = {assessment.comment_id: assessment for assessment in assessments}
+    except DatabaseError:
+        return
+    for item in comments:
+        assessment = values.get(item.get("comment_id"))
+        if assessment is None:
+            continue
+        item["intent_label"] = assessment.intent_label
+        item["intent_score"] = assessment.intent_score
+        item["affiliate_eligible"] = assessment.affiliate_eligible
+
+
+def _recommendations_for_context(
+    *,
+    run_id: str | None,
+    channel_id: str,
+    content_id: str = "",
+    content_title: str = "",
+    content_category: str = "",
+) -> list[dict[str, Any]]:
+    """Return audited recommendations, then an explicitly marked content fallback."""
+    if run_id:
+        try:
+            recommendations = AffiliateRecommendation.objects.filter(
+                assessment__run_id=run_id,
+                assessment__channel_id=channel_id,
+            ).select_related("product", "assessment")
+            if content_id:
+                recommendations = recommendations.filter(assessment__video_id=content_id)
+
+            grouped: dict[int, dict[str, Any]] = {}
+            for recommendation in recommendations:
+                product = recommendation.product
+                entry = grouped.setdefault(
+                    product.id,
+                    {
+                        "product": product,
+                        "recommendation_count": 0,
+                        "relevance_score": recommendation.relevance_score,
+                        "matched_terms": set(),
+                        "source": "purchase_intent",
+                    },
+                )
+                entry["recommendation_count"] += 1
+                entry["relevance_score"] = max(entry["relevance_score"], recommendation.relevance_score)
+                rationale = recommendation.rationale if isinstance(recommendation.rationale, dict) else {}
+                entry["matched_terms"].update(rationale.get("matched_terms", []))
+
+            if grouped:
+                rows = list(grouped.values())
+                for row in rows:
+                    row["matched_terms"] = sorted(row["matched_terms"])
+                return sorted(
+                    rows,
+                    key=lambda item: (-float(item["relevance_score"]), -item["recommendation_count"]),
+                )[:8]
+        except DatabaseError:
+            # A fresh dashboard can be deployed before its Django tables are ready.
+            pass
+
+    try:
+        products = list(AffiliateProduct.objects.filter(is_active=True))
+    except DatabaseError:
+        products = []
+    if not products:
+        return []
+
+    if not content_title:
+        titles = fetch_channel_titles(channel_id)
+        content_title = " ".join(str(item.get("title") or "") for item in titles)
+        if not content_category:
+            content_category = " ".join(str(item.get("category") or "") for item in titles[:8])
+
+    ranked = rank_products(
+        text="",
+        content_title=content_title,
+        content_category=content_category,
+        intent_score=0,
+        products=products,
+        limit=5,
+    )
+    return [
+        {
+            "product": item.product,
+            "recommendation_count": 0,
+            "relevance_score": item.relevance_score,
+            "matched_terms": list(item.matched_terms),
+            "source": "content_match",
+        }
+        for item in ranked
+    ]
+
+
+def dashboard(request):
+    """Dashboard landing page: operational scope first, then channel drill-down."""
+    overview = latest_run_overview()
+    run_id = request.GET.get("run_id") or (overview or {}).get("run_id")
+    scope = fetch_corpus_scope(DEFAULT_COUNTRY)
+    channel_page = fetch_channel_page(
+        run_id=run_id,
+        country=DEFAULT_COUNTRY,
+        page=_requested_page(request),
+        page_size=CONTENT_PAGE_SIZE,
+    )
+    _enrich_channel_intent_metrics(channel_page["items"], run_id)
+
+    intent_metrics, high_intent, assessment_count = _assessment_dashboard_data(run_id)
+
+    total_pages = max(1, ceil(channel_page["total"] / channel_page["page_size"]))
     return render(request, "insights/dashboard.html", {
         "overview": overview,
+        "run_id": run_id or "",
+        "scope": scope,
+        "channel_page": channel_page,
+        "total_pages": total_pages,
         "intent_metrics": intent_metrics,
         "high_intent": high_intent,
-        "catalog_count": AffiliateProduct.objects.filter(is_active=True).count(),
-        "assessment_count": assessments.count(),
+        "catalog_count": _active_catalog_count(),
+        "assessment_count": assessment_count,
+    })
+
+
+def channel_detail(request, channel_id: str):
+    run_id = _selected_run(request)
+    channel = fetch_channel(channel_id, run_id)
+    if channel is None:
+        raise Http404("Không tìm thấy kênh trong corpus đang hiển thị.")
+    _enrich_channel_intent_metrics([channel], run_id)
+    recommendations = _recommendations_for_context(
+        run_id=run_id,
+        channel_id=channel_id,
+        content_category=channel["category"],
+    )
+    return render(request, "insights/channel_detail.html", {
+        "channel": channel,
+        "run_id": run_id or "",
+        "recommendations": recommendations,
+    })
+
+
+def channel_content(request, channel_id: str, source_type: str):
+    run_id = _selected_run(request)
+    channel = fetch_channel(channel_id, run_id)
+    if channel is None:
+        raise Http404("Không tìm thấy kênh trong corpus đang hiển thị.")
+    _enrich_channel_intent_metrics([channel], run_id)
+    try:
+        content_page = fetch_content_page(
+            channel_id=channel_id,
+            source_type=source_type,
+            run_id=run_id,
+            page=_requested_page(request),
+            page_size=CONTENT_PAGE_SIZE,
+        )
+    except ValueError as error:
+        raise Http404("Loại nội dung không hợp lệ.") from error
+    total_pages = max(1, ceil(content_page["total"] / content_page["page_size"]))
+    return render(request, "insights/content_list.html", {
+        "channel": channel,
+        "content_page": content_page,
+        "source_type": source_type,
+        "run_id": run_id or "",
+        "total_pages": total_pages,
+    })
+
+
+def content_detail(request, source_type: str, content_id: str):
+    run_id = _selected_run(request)
+    try:
+        content = fetch_content_detail(content_id=content_id, source_type=source_type)
+    except ValueError as error:
+        raise Http404("Loại nội dung không hợp lệ.") from error
+    if content is None:
+        raise Http404("Không tìm thấy Video/Short trong corpus đang hiển thị.")
+
+    channel = fetch_channel(content["channel_id"], run_id)
+    if channel is not None:
+        _enrich_channel_intent_metrics([channel], run_id)
+    comments = fetch_content_comments(
+        content_id=content_id,
+        source_type=source_type,
+        run_id=run_id,
+    )
+    _enrich_comment_intent_metrics(comments, run_id)
+    activity = fetch_content_activity(content_id=content_id, source_type=source_type)
+    sentiment = fetch_content_sentiment(content_id=content_id, run_id=run_id)
+    recommendations = _recommendations_for_context(
+        run_id=run_id,
+        channel_id=content["channel_id"],
+        content_id=content_id,
+        content_title=content["title"],
+        content_category=content["category"],
+    )
+    content["duration_display"] = _format_duration(content["duration"])
+
+    chart_data = {
+        "activity": {
+            "labels": [row["activity_date"] for row in activity],
+            "values": [row["comment_count"] for row in activity],
+        },
+        "sentiment": {
+            "labels": ["Tích cực", "Trung tính", "Tiêu cực"],
+            "values": [sentiment["POS"], sentiment["NEU"], sentiment["NEG"]],
+        },
+        "context_risk": {
+            "labels": ["Sarcasm", "Mixed sentiment"],
+            "values": [sentiment["sarcasm"], sentiment["mixed"]],
+        },
+    }
+    return render(request, "insights/content_detail.html", {
+        "channel": channel,
+        "content": content,
+        "source_type": source_type,
+        "run_id": run_id or "",
+        "comments": comments,
+        "comments_truncated": content["comment_count"] > len(comments),
+        "recommendations": recommendations,
+        "chart_data": chart_data,
+        "has_sentiment_data": sum(chart_data["sentiment"]["values"]) > 0,
     })
 
 
 def catalog(request):
-    products = AffiliateProduct.objects.all()
     category = request.GET.get("category", "")
-    if category:
-        products = products.filter(category=category)
-    categories = AffiliateProduct.objects.order_by("category").values_list("category", flat=True).distinct()
+    try:
+        products = AffiliateProduct.objects.all()
+        if category:
+            products = products.filter(category=category)
+        categories = AffiliateProduct.objects.order_by("category").values_list("category", flat=True).distinct()
+    except DatabaseError:
+        products = AffiliateProduct.objects.none()
+        categories = []
     return render(request, "insights/catalog.html", {
         "products": products,
         "categories": categories,
@@ -68,16 +368,25 @@ def catalog(request):
 
 def summary_api(request):
     overview = latest_run_overview() or {}
-    assessments = PurchaseIntentAssessment.objects.all()
-    if overview.get("run_id"):
-        assessments = assessments.filter(run_id=overview["run_id"])
+    run_id = overview.get("run_id")
+    intent_metrics, _, _ = _assessment_dashboard_data(run_id)
+    try:
+        assessments = PurchaseIntentAssessment.objects.all()
+        if run_id:
+            assessments = assessments.filter(run_id=run_id)
+        eligible_comments = assessments.filter(affiliate_eligible=True).count()
+        review_required = assessments.filter(requires_review=True).count()
+    except DatabaseError:
+        eligible_comments = 0
+        review_required = 0
     return JsonResponse({
+        "scope": fetch_corpus_scope(DEFAULT_COUNTRY),
         "nlp": overview,
-        "intent": _intent_metrics(assessments),
+        "intent": intent_metrics,
         "affiliate": {
-            "active_products": AffiliateProduct.objects.filter(is_active=True).count(),
-            "eligible_comments": assessments.filter(affiliate_eligible=True).count(),
-            "review_required": assessments.filter(requires_review=True).count(),
+            "active_products": _active_catalog_count(),
+            "eligible_comments": eligible_comments,
+            "review_required": review_required,
         },
     })
 

@@ -72,6 +72,19 @@ def _ensure_comments_table():
             CREATE INDEX IF NOT EXISTS idx_youtube_comments_source_type
                 ON youtube_comments (source_type);
 
+            -- Persistent reservation ledger shared by the Video/Short and
+            -- comment ingestion processes.  It tracks planned API units; it
+            -- never stores an API key or other secret.
+            CREATE TABLE IF NOT EXISTS youtube_api_quota_usage (
+                quota_date DATE NOT NULL,
+                stage TEXT NOT NULL CHECK (
+                    stage IN ('metadata', 'comments', 'discovery')
+                ),
+                used_units INTEGER NOT NULL DEFAULT 0 CHECK (used_units >= 0),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (quota_date, stage)
+            );
+
             CREATE TABLE IF NOT EXISTS youtube_comment_crawl_state (
                 video_id TEXT PRIMARY KEY,
                 channel_id TEXT,
@@ -349,15 +362,25 @@ def persist_sentiment_analysis_run(
 # ==========================================
 # CÁC HÀM QUẢN LÝ TRẠNG THÁI SỔ CÁI (KÊNH)
 # ==========================================
-def get_channels_to_crawl(country=None):
+def get_channels_to_crawl(country=None, limit=None):
     """Lấy các kênh đã được theo dõi cần lấy metadata Video/Shorts.
 
     Discovery kênh là tác vụ độc lập và tốn quota. Luồng ingestion chính chỉ
     dùng những kênh đã có trong sổ cái; khi ``country`` được đặt, chỉ lấy đúng
     các kênh có ``snippet.country`` tương ứng để không tải metadata vô ích.
+    ``limit`` tạo một work unit hữu hạn cho metadata để phần comments vẫn có
+    quota trong cùng lượt chạy product pipeline.
     """
     if not db_pool:
         open_db_connection()
+
+    if limit is not None:
+        try:
+            limit = int(limit)
+        except (TypeError, ValueError) as error:
+            raise ValueError("limit must be an integer or None") from error
+        if limit <= 0:
+            raise ValueError("limit must be positive when set")
 
     # 🌟 Mượn 1 connection từ Pool
     conn = db_pool.getconn()
@@ -385,11 +408,14 @@ def get_channels_to_crawl(country=None):
                       OR (crawl_status = 'IDLE' AND updated_at < NOW() - INTERVAL '30 days')
                       OR (crawl_status = 'SUSPENDED' AND updated_at < NOW() - INTERVAL '90 days')
                   )
-                ORDER BY crawl_status = 'NONE' DESC;
+                ORDER BY crawl_status = 'NONE' DESC, updated_at ASC, channel_id;
             """
             params.append(country)
         else:
-            query += " ORDER BY crawl_status = 'NONE' DESC;"
+            query += " ORDER BY crawl_status = 'NONE' DESC, updated_at ASC, channel_id;"
+        if limit is not None:
+            query = query.rstrip().rstrip(";") + " LIMIT %s;"
+            params.append(limit)
         cursor.execute(query, params)
         channels = cursor.fetchall()
         return channels

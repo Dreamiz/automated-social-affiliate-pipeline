@@ -1,0 +1,67 @@
+{% extends 'insights/base.html' %}
+{% block title %}{{ channel.name }} | Social Affiliate Insights{% endblock %}
+{% block content %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <a href="{% url 'dashboard' %}">Kênh & phân tích</a><span>/</span><span>{{ channel.name }}</span>
+</nav>
+
+<section class="hero compact">
+  <div>
+    <p class="eyebrow">CHANNEL PROFILE · {{ channel.country|default:"VN" }}</p>
+    <h1>{{ channel.name }}</h1>
+    <p class="hero-copy">Mở Video hoặc Short để xem lượt xem riêng, phân bố sentiment, bình luận và gợi ý sản phẩm theo dữ liệu thực tế.</p>
+  </div>
+  <span class="sentiment-pill large sentiment-{{ channel.final_label|lower }}">{{ channel.label_display }}</span>
+</section>
+
+<section class="detail-stat-grid">
+  <article><span>Total views</span><strong>{{ channel.total_views }}</strong></article>
+  <article><span>Subscribers</span><strong>{{ channel.subscribers }}</strong></article>
+  <article><span>Raw comments</span><strong>{{ channel.comment_count }}</strong></article>
+  <article><span>Tín hiệu mua</span><strong>{{ channel.intent_signal_count }}</strong></article>
+</section>
+
+<section class="content-entry-grid">
+  <a class="content-entry video-entry" href="{% url 'channel_content' channel.channel_id 'video' %}">
+    <span>Danh sách Video</span><strong>{{ channel.video_count }}</strong><small>Tiêu đề, lượt xem, like, comment và nhãn theo từng Video.</small>
+  </a>
+  <a class="content-entry short-entry" href="{% url 'channel_content' channel.channel_id 'short' %}">
+    <span>Danh sách Shorts</span><strong>{{ channel.short_count }}</strong><small>Tiêu đề, lượt xem, like, comment và nhãn theo từng Short.</small>
+  </a>
+</section>
+
+<section class="panel recommendation-panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">AFFILIATE FIT</p>
+      <h2>Gợi ý sản phẩm cho kênh</h2>
+      <p class="muted">Gợi ý ưu tiên purchase intent đã lưu. Nếu chưa có intent, hệ thống chỉ hiển thị khớp nội dung rõ ràng từ catalog và không coi đó là tín hiệu mua.</p>
+    </div>
+  </div>
+  {% if recommendations %}
+    <div class="table-wrap" role="region" aria-label="Gợi ý sản phẩm cho kênh" tabindex="0"><table>
+      <thead><tr><th>Sản phẩm</th><th>Danh mục</th><th>Khớp</th><th>Cơ sở</th><th>Link</th></tr></thead>
+      <tbody>
+      {% for recommendation in recommendations %}
+        <tr>
+          <td><strong>{{ recommendation.product.name }}</strong>{% if recommendation.product.brand %}<small>{{ recommendation.product.brand }}</small>{% endif %}</td>
+          <td>{{ recommendation.product.category }}</td>
+          <td>{{ recommendation.relevance_score }}</td>
+          <td>
+            {% if recommendation.source == 'purchase_intent' %}
+              {{ recommendation.recommendation_count }} tín hiệu intent
+            {% else %}
+              Khớp nội dung, chưa xác nhận ý định mua
+            {% endif %}
+            {% if recommendation.matched_terms %}<small>{{ recommendation.matched_terms|join:", " }}</small>{% endif %}
+          </td>
+          <td>{% if recommendation.product.affiliate_url %}<a class="affiliate-link" href="{{ recommendation.product.affiliate_url }}" rel="noopener noreferrer" target="_blank">Affiliate</a>{% elif recommendation.product.product_url %}<a class="outline-button" href="{{ recommendation.product.product_url }}" rel="noopener noreferrer" target="_blank">Sản phẩm</a>{% else %}<span class="muted">Chưa gắn link</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  {% else %}
+    <p class="empty-state">Chưa có product phù hợp. Bổ sung catalog có keyword/category xác thực hoặc chờ intent worker hoàn tất.</p>
+  {% endif %}
+</section>
+{% endblock %}

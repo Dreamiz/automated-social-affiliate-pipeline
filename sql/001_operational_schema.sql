@@ -54,6 +54,16 @@ CREATE TABLE IF NOT EXISTS youtube_comments (
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Shared quota ledger.  Metadata and comment tasks reserve different portions
+-- of the same daily product budget before making YouTube API calls.
+CREATE TABLE IF NOT EXISTS youtube_api_quota_usage (
+    quota_date DATE NOT NULL,
+    stage TEXT NOT NULL CHECK (stage IN ('metadata', 'comments', 'discovery')),
+    used_units INTEGER NOT NULL DEFAULT 0 CHECK (used_units >= 0),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (quota_date, stage)
+);
+
 CREATE TABLE IF NOT EXISTS youtube_comment_crawl_state (
     video_id TEXT PRIMARY KEY,
     channel_id TEXT,

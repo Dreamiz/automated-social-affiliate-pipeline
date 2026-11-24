@@ -72,12 +72,22 @@ DB_NAME=postgres
 DB_USER=postgres
 DB_PASSWORD=your_password
 
-# Thu thập bình luận
+# Thu thập Video/Short và bình luận từ channel có snippet.country = VN
 CHANNEL_COUNTRY=VN
+METADATA_CHANNEL_COUNTRY=VN
+METADATA_CHANNELS_PER_RUN=10
 CHANNELS_PER_RUN=10
 COMMENT_CHANNEL_WORKERS=5
 COMMENTS_PER_VIDEO=100
 MAX_COMMENTS_PER_CHANNEL=1000
+# Tổng quota product/ngày, chia 50/50 một cách bền vững qua PostgreSQL.
+YOUTUBE_DAILY_QUOTA_UNITS=10000
+YOUTUBE_METADATA_QUOTA_SHARE=0.50
+YOUTUBE_COMMENTS_QUOTA_SHARE=0.50
+# Discovery tách riêng, chỉ bật khi chủ động cấp quota.
+YOUTUBE_DISCOVERY_QUOTA_UNITS=0
+YOUTUBE_QUOTA_TIMEZONE=Asia/Ho_Chi_Minh
+YOUTUBE_QUOTA_TRACKING=1
 
 # NLP / Qwen
 NLP_MAX_COMMENTS=1000
@@ -104,6 +114,17 @@ NLP_PIPELINE_VERSION=sentiment-cascade-2026.11
 OPENAI_API_KEY=your_openai_api_key
 OPENAI_GPT56_MODEL=gpt-5.6-terra
 OPENAI_GPT56_REASONING_EFFORT=max
+
+# Airflow gửi cảnh báo sau khi task dùng hết retry.
+# Dùng Gmail App Password, tuyệt đối không dùng mật khẩu Gmail thông thường.
+ALERT_EMAIL=owner@example.com
+ALERT_SMTP_HOST=smtp.gmail.com
+ALERT_SMTP_PORT=587
+ALERT_SMTP_STARTTLS=True
+ALERT_SMTP_SSL=False
+ALERT_SMTP_USER=owner@example.com
+ALERT_SMTP_PASSWORD=your_16_character_gmail_app_password
+ALERT_SMTP_FROM=owner@example.com
 ```
 
 Không đưa API key, mật khẩu database, token Hugging Face hoặc file model vào Git.
@@ -127,7 +148,8 @@ python channel_country_backfill.py
 
 ### Luồng 1 — Data ingestion: Video/Shorts → comments
 
-Metadata chỉ lấy các channel VN theo mặc định (`METADATA_CHANNEL_COUNTRY=VN`):
+Metadata chỉ lấy các channel có `snippet.country = VN` theo mặc định
+(`METADATA_CHANNEL_COUNTRY=VN`), tối đa `METADATA_CHANNELS_PER_RUN` channel:
 
 ```powershell
 python video_short_ingestion.py
@@ -143,7 +165,11 @@ python run_comments_by_channel.py
 ```
 
 Crawler dùng `youtube_comment_crawl_state` để tiếp tục từ page token cũ và
-không gọi lại vô hạn video đã tắt comment/xóa. Các giới hạn mặc định:
+không gọi lại vô hạn video đã tắt comment/xóa. `youtube_api_quota_usage` là sổ
+quota dùng chung: mặc định metadata Video/Short được tối đa 50% và comment tối
+đa 50% của `YOUTUBE_DAILY_QUOTA_UNITS` trong ngày `Asia/Ho_Chi_Minh`. Khi một
+nửa hết, đúng stage đó dừng có lỗi rõ ràng; nửa còn lại vẫn được bảo toàn cho
+stage kia. Các giới hạn mặc định:
 
 - 10 channel/lần chạy;
 - 5 worker;
@@ -153,6 +179,17 @@ không gọi lại vô hạn video đã tắt comment/xóa. Các giới hạn m�
 `master_run.py`, `etl_pipeline_runner.py`, `youtube_metadata_ingestion.py` và
 `vn_comment_crawler.py` được giữ làm entry point tương thích. Chúng không còn
 chain discovery với metadata.
+
+Để xem quota đã được reserve (không làm thêm request YouTube):
+
+```powershell
+$env:YOUTUBE_QUOTA_STAGE='metadata'; python quota_budget.py
+$env:YOUTUBE_QUOTA_STAGE='comments'; python quota_budget.py
+```
+
+Discovery kênh mặc định có budget bằng 0 để tránh hao quota ngoài ý muốn. Chỉ
+khi thật sự muốn discovery mới đặt `YOUTUBE_DISCOVERY_QUOTA_UNITS` thành một số
+dương cho lần chạy đó.
 
 ### Luồng 2 — Chạy pipeline NLP
 
@@ -251,6 +288,12 @@ tránh giới hạn thời lượng terminal. Script ghi trạng thái tại
 `outputs/full_pipeline_task_status.json` và log theo từng lần chạy tại
 `outputs/full_pipeline_YYYYMMDD_HHMMSS.log`. Máy cần giữ đăng nhập, không sleep
 và không đóng GPU driver cho đến khi `state` là `completed`.
+
+Muốn chạy luôn purchase intent/affiliate sau NLP, thêm `-IncludeIntent`:
+
+```powershell
+.\run_full_pipeline_task.ps1 -IncludeIntent
+```
 
 Để xem tiến độ khi full pipeline đang chạy, mở một terminal khác và dùng:
 
@@ -563,6 +606,13 @@ Airflow container không chứa PyTorch/Qwen. Trước khi bật task `run_gpu_n
 cấu hình `NLP_PIPELINE_COMMAND` thành lệnh/webhook của GPU worker đã duyệt. Nếu
 biến này trống, task thất bại rõ ràng thay vì giả vờ chạy Qwen bằng CPU.
 
+Hai DAG đều gọi `alerting.notify_on_final_failure`: sau khi task dùng hết retry,
+Airflow gửi email đến `ALERT_EMAIL`. Để gửi qua Gmail, tạo **App Password** khi
+đã bật 2-Step Verification, rồi đặt `ALERT_SMTP_USER`,
+`ALERT_SMTP_PASSWORD` và `ALERT_SMTP_FROM` trong `.env`; không ghi mật khẩu Gmail
+thường hoặc App Password vào Git. Nếu thiếu SMTP credential, task vẫn thất bại
+đúng và log cảnh báo thay vì làm mất lỗi gốc.
+
 Khi cần dừng local stack:
 
 ```powershell
@@ -589,6 +639,25 @@ python manage.py runserver
 Mở `http://127.0.0.1:8000/` cho dashboard, `/catalog/` cho catalog và
 `/admin/` để quản lý product/link sau khi đã tạo superuser.
 
+Dashboard không dùng một cụm "tổng số" tách rời làm màn hình chính. Phần đầu
+trang chỉ giải thích phạm vi corpus VN và trạng thái NLP; bảng trung tâm là
+`Channels | Videos | Shorts | Total views | Subscribers | Final label | Intent /
+affiliate`. Hai số Video và Shorts là link drill-down:
+
+| Route | Nội dung hiển thị |
+|---|---|
+| `/channels/<channel_id>/` | Trang tóm tắt một channel, gồm quy mô, nhãn hiện có, intent và gợi ý sản phẩm. |
+| `/channels/<channel_id>/video/` | Danh sách Video, title, views, likes, comment count và final label; tối đa 50 dòng/trang, có scroll và phân trang. |
+| `/channels/<channel_id>/short/` | Tương tự cho Shorts. |
+| `/content/video/<video_id>/` hoặc `/content/short/<video_id>/` | Metadata nội dung, line chart nhịp comment, bar chart sentiment, pie chart sarcasm/mixed, bảng comment giới hạn 250 dòng và gợi ý affiliate. |
+
+Raw corpus vẫn xem được trong khi GPU worker đang chạy. `Final label`, biểu đồ
+sentiment/context, purchase intent và affiliate chỉ được nối vào sau khi một
+NLP run được persist ở trạng thái `COMPLETED`; không hiển thị số liệu giả khi
+chưa có dữ liệu. Biểu đồ hiện sử dụng dữ liệu nguồn và kết quả PhoBERT + Qwen
+cascade đã lưu. Dự án chưa triển khai SVM/KNN, nên giao diện không gọi nhầm các
+biểu đồ này là SVM/KNN.
+
 ### Render, GitHub Actions và giới hạn GPU
 
 `render.yaml` tạo một web service Django và Render PostgreSQL ở cấu hình free;
@@ -598,6 +667,25 @@ local/Colab hoặc worker riêng) dùng **external** `DATABASE_URL` của Render
 ghi ingestion/NLP vào đúng database mà dashboard đọc; service Render tự dùng
 URL internal được Blueprint inject. Có thể bổ sung Render Cron Job sau này nếu
 chấp nhận plan có phí.
+
+Khi database Render còn mới, bootstrap corpus đã có thay vì crawl lại và tiêu
+quota. `scripts/bootstrap_render_corpus.py` chỉ copy kênh có
+`snippet.country = VN`, Video/Short, comment và crawl state; thao tác là upsert
+không xóa dữ liệu đích. Chạy worker local với `DATABASE_URL` external có SSL
+đặt tạm trong environment, rồi xóa biến sau khi hoàn tất:
+
+```powershell
+# DATABASE_URL phải là External Database URL của Render; không ghi URL này vào Git.
+$env:DATABASE_URL = 'postgresql://…?sslmode=require'
+venv\Scripts\python.exe scripts\bootstrap_render_corpus.py --country VN
+Remove-Item Env:DATABASE_URL
+```
+
+Thử trước mà không ghi database:
+
+```powershell
+venv\Scripts\python.exe scripts\bootstrap_render_corpus.py --country VN --dry-run
+```
 
 `/.github/workflows/ci.yml` kiểm tra Django schema, migration drift, intent /
 recommendation rules và `run_product_pipeline.py --dry-run`; CI không gọi
@@ -615,6 +703,8 @@ chính thức: [Django trên Render](https://render.com/docs/deploy-django) và
 | `channel_discovery.py` | Discovery channel theo keyword, độc lập và có ý thức quota. |
 | `video_short_ingestion.py` | Lấy metadata Video/Short từ kênh đã lưu; không discovery. |
 | `run_comments_by_channel.py` | Crawl comment của kênh VN, có crawl state và giới hạn quota. |
+| `quota_budget.py` | Sổ quota PostgreSQL chia 50/50 metadata/comment; discovery cần budget riêng. |
+| `scripts/bootstrap_render_corpus.py` | Upsert corpus theo `snippet.country` từ local Postgres lên database Render, không crawl lại. |
 | `run_product_pipeline.py` | Entry point chuẩn: metadata → comment → NLP → intent; không discovery. |
 | `db_handler.py` | PostgreSQL connection pool, schema và persist output NLP; hỗ trợ `DATABASE_URL`. |
 | `sql/001_operational_schema.sql` | Bootstrap schema cho PostgreSQL local Docker/Render. |
@@ -626,6 +716,7 @@ chính thức: [Django trên Render](https://render.com/docs/deploy-django) và
 | `docker-compose.yml` | Local Django + PostgreSQL; profile `orchestration` bổ sung Airflow. |
 | `airflow/dags/social_affiliate_product_pipeline.py` | DAG chính không discovery kênh. |
 | `airflow/dags/channel_discovery_manual.py` | DAG discovery manual, tách quota khỏi product pipeline. |
+| `airflow/dags/alerting.py` | Callback email khi Airflow task thất bại sau retry. |
 | `render.yaml` | Blueprint Render free cho Django dashboard và PostgreSQL. |
 | `scripts/audit_project_dependencies.py` | Audit static tham chiếu, không xóa file; dùng trước cleanup. |
 | `train_phobert_sentiment.py` | Fine-tune và đánh giá PhoBERT. |
@@ -706,6 +797,7 @@ python evaluate_qwen4b.py --max-test 10
 - `videos`: metadata video dài.
 - `youtube_shorts`: metadata Shorts.
 - `youtube_comments`: comment đã thu thập, có `source_type` là `video` hoặc `short`.
+- `youtube_api_quota_usage`: số unit quota đã reserve theo ngày/stage; không chứa API key.
 - `youtube_comment_crawl_state`: token/trạng thái đã crawl của từng video hoặc Short.
 - `sentiment_analysis_runs`: metadata bất biến của từng batch NLP: `run_id`,
   phiên bản pipeline/rule/model manifest, cấu hình, thời gian và run report.
@@ -721,7 +813,11 @@ python evaluate_qwen4b.py --max-test 10
 
 ### Hết quota YouTube
 
-Lỗi có dạng `quotaExceeded`. Dừng crawler và chờ quota reset; không chạy vòng lặp retry vô hạn. Có thể dùng nhiều API key hợp lệ trong `.env`, nhưng vẫn phải theo dõi quota từng project.
+Lỗi có dạng `quotaExceeded`. Sổ quota dừng stage trước ngưỡng cấu hình để
+metadata và comments không giành hết quota của nhau. Chờ quota reset hoặc chỉnh
+`YOUTUBE_DAILY_QUOTA_UNITS` theo quota thực tế của các project API; không chạy
+vòng lặp retry vô hạn. Có thể dùng nhiều API key hợp lệ trong `.env`, nhưng vẫn
+phải theo dõi quota từng project.
 
 ### Cache model bị hỏng
 

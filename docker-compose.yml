@@ -54,6 +54,17 @@ services:
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-affiliate}:${POSTGRES_PASSWORD:-affiliate_local_only}@postgres:5432/airflow
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
       AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+      # Airflow emits a final-failure email when ALERT_EMAIL and a valid SMTP
+      # (for Gmail: App Password) configuration are supplied in local .env.
+      ALERT_EMAIL: ${ALERT_EMAIL:-}
+      AIRFLOW__EMAIL__EMAIL_BACKEND: airflow.utils.email.send_email_smtp
+      AIRFLOW__SMTP__SMTP_HOST: ${ALERT_SMTP_HOST:-smtp.gmail.com}
+      AIRFLOW__SMTP__SMTP_PORT: ${ALERT_SMTP_PORT:-587}
+      AIRFLOW__SMTP__SMTP_STARTTLS: ${ALERT_SMTP_STARTTLS:-True}
+      AIRFLOW__SMTP__SMTP_SSL: ${ALERT_SMTP_SSL:-False}
+      AIRFLOW__SMTP__SMTP_USER: ${ALERT_SMTP_USER:-}
+      AIRFLOW__SMTP__SMTP_PASSWORD: ${ALERT_SMTP_PASSWORD:-}
+      AIRFLOW__SMTP__SMTP_MAIL_FROM: ${ALERT_SMTP_FROM:-}
       PYTHONPATH: /opt/project
     env_file:
       - .env

@@ -7,17 +7,19 @@
   <meta name="description" content="Nền tảng phân tích bình luận YouTube và gợi ý affiliate.">
   <title>{% block title %}Social Affiliate Insights{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'insights/app.css' %}">
+  {% block extra_head %}{% endblock %}
 </head>
 <body>
   <header class="site-header">
     <div class="brand"><span class="brand-mark">▶</span><span>Social Affiliate Insights</span></div>
     <nav aria-label="Điều hướng chính">
-      <a href="{% url 'dashboard' %}">Dashboard</a>
+      <a href="{% url 'dashboard' %}">Kênh & phân tích</a>
       <a href="{% url 'catalog' %}">Affiliate catalog</a>
       <a href="/admin/">Quản trị</a>
     </nav>
   </header>
   <main class="page-shell">{% block content %}{% endblock %}</main>
-  <footer>Data pipeline: YouTube video/Short → comments → NLP → purchase intent → affiliate recommendation.</footer>
+  <footer>YouTube Video/Short → comments → NLP cascade → purchase intent → content-based affiliate recommendation.</footer>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

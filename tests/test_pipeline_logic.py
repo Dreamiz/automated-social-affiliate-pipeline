@@ -8,6 +8,7 @@ api_youtube = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(api_youtube)
 
 import discover_channels
+import quota_budget
 
 
 def test_classify_video_tags_returns_other_when_no_match():
@@ -66,3 +67,47 @@ def test_videos_inherit_channel_category_when_title_is_uncategorized(monkeypatch
     videos = api_youtube.get_all_videos_from_channel(FakeYoutubeClient(), "UC123", channel_category="technology")
 
     assert videos[0]["category"] == "technology"
+
+
+def test_product_quota_defaults_split_metadata_and_comments_evenly(monkeypatch):
+    monkeypatch.setenv("YOUTUBE_DAILY_QUOTA_UNITS", "1000")
+    monkeypatch.setenv("YOUTUBE_METADATA_QUOTA_SHARE", "0.50")
+    monkeypatch.setenv("YOUTUBE_COMMENTS_QUOTA_SHARE", "0.50")
+
+    quota_budget.validate_product_budget()
+
+    assert quota_budget.stage_limit_units("metadata") == 500
+    assert quota_budget.stage_limit_units("comments") == 500
+
+
+def test_product_quota_rejects_oversubscribed_stage_shares(monkeypatch):
+    monkeypatch.setenv("YOUTUBE_METADATA_QUOTA_SHARE", "0.75")
+    monkeypatch.setenv("YOUTUBE_COMMENTS_QUOTA_SHARE", "0.50")
+
+    try:
+        quota_budget.validate_product_budget()
+    except ValueError as error:
+        assert "must not exceed 1.0" in str(error)
+    else:
+        raise AssertionError("Oversubscribed product budget was accepted")
+
+
+def test_search_request_reserves_true_youtube_search_cost(monkeypatch):
+    reservations = []
+
+    class FakeRequest:
+        def execute(self):
+            return {"items": []}
+
+    class FakeSearch:
+        def list(self, **kwargs):
+            return FakeRequest()
+
+    class FakeYoutube:
+        def search(self):
+            return FakeSearch()
+
+    monkeypatch.setattr(api_youtube, "reserve_quota_units", reservations.append)
+
+    assert api_youtube.search_channels(FakeYoutube(), "affiliate") == set()
+    assert reservations == [100]

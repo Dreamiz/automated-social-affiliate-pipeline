@@ -14,12 +14,15 @@ from datetime import timedelta
 import pendulum
 from airflow import DAG
 from airflow.operators.bash import BashOperator
+from alerting import notify_on_final_failure
 
 
 PROJECT_ROOT = "/opt/project"
 COMMON_ENV = {
     "PROJECT_ROOT": PROJECT_ROOT,
 }
+METADATA_ENV = {**COMMON_ENV, "YOUTUBE_QUOTA_STAGE": "metadata"}
+COMMENTS_ENV = {**COMMON_ENV, "YOUTUBE_QUOTA_STAGE": "comments"}
 
 with DAG(
     dag_id="social_affiliate_product_pipeline",
@@ -27,20 +30,24 @@ with DAG(
     start_date=pendulum.datetime(2026, 11, 23, tz="Asia/Ho_Chi_Minh"),
     schedule="0 */6 * * *",
     catchup=False,
-    default_args={"retries": 1, "retry_delay": timedelta(minutes=10)},
+    default_args={
+        "retries": 1,
+        "retry_delay": timedelta(minutes=10),
+        "on_failure_callback": notify_on_final_failure,
+    },
     tags=["youtube", "nlp", "affiliate", "quota-aware"],
 ) as dag:
     ingest_metadata = BashOperator(
         task_id="ingest_videos_and_shorts",
         bash_command=f"cd {PROJECT_ROOT} && python video_short_ingestion.py",
-        env=COMMON_ENV,
+        env=METADATA_ENV,
         append_env=True,
     )
 
     ingest_comments = BashOperator(
         task_id="ingest_comments_from_vn_channels",
         bash_command=f"cd {PROJECT_ROOT} && python run_comments_by_channel.py",
-        env=COMMON_ENV,
+        env=COMMENTS_ENV,
         append_env=True,
     )
 

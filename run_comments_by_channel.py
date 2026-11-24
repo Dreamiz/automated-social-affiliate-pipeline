@@ -26,6 +26,13 @@ from db_handler import (
     save_comments_to_postgres,
     save_comment_crawl_state,
 )
+from quota_budget import (
+    QuotaBudgetExhausted,
+    close_quota_connection,
+    format_quota_snapshot,
+    quota_snapshot,
+    validate_product_budget,
+)
 
 
 DEFAULT_MAX_CHANNEL_WORKERS = 5
@@ -189,6 +196,11 @@ def process_channel(
 def run() -> None:
     started = time.perf_counter()
     load_dotenv()
+    # This direct entry point owns the comment half of the daily product
+    # budget.  Keep it explicit so it cannot accidentally spend metadata's
+    # reserved units when launched outside the product runner.
+    os.environ["YOUTUBE_QUOTA_STAGE"] = "comments"
+    validate_product_budget()
     if not API_KEYS:
         raise RuntimeError("No API key found in .env")
 
@@ -200,6 +212,7 @@ def run() -> None:
 
     open_db_connection()
     try:
+        print(format_quota_snapshot(quota_snapshot("comments")))
         channels = get_channel_ids(channels_per_run, country=country)
         print(
             f"Selected {len(channels)} channels this run | "
@@ -223,10 +236,18 @@ def run() -> None:
             for future in as_completed(futures):
                 try:
                     print(f"DONE: {future.result()}")
+                except QuotaBudgetExhausted:
+                    raise
                 except Exception as error:
                     print(f"CHANNEL ERROR: {error}")
     finally:
         close_db_connection()
+        try:
+            print(format_quota_snapshot(quota_snapshot("comments")))
+        except Exception as quota_error:
+            print(f"QUOTA STATUS ERROR: {quota_error}")
+        finally:
+            close_quota_connection()
         elapsed = time.perf_counter() - started
         print(f"TOTAL ELAPSED: {elapsed:.2f}s ({elapsed / 60:.2f} min)")
 

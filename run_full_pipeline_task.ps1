@@ -1,3 +1,7 @@
+param(
+    [switch]$IncludeIntent
+)
+
 $ErrorActionPreference = 'Stop'
 
 # Durable launcher for the long full-data run. It is intended to be called by
@@ -6,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 $ProjectRoot = Split-Path -Parent $PSCommandPath
 $PythonExe = Join-Path $ProjectRoot 'venv\Scripts\python.exe'
 $Pipeline = Join-Path $ProjectRoot 'run_test_pipeline.py'
+$IntentCommand = Join-Path $ProjectRoot 'manage.py'
 $OutputDir = Join-Path $ProjectRoot 'outputs'
 $Timestamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 $LogPath = Join-Path $OutputDir ("full_pipeline_" + $Timestamp + ".log")
@@ -39,6 +44,7 @@ $env:QWEN4B_BACKEND = 'qlora'
     qwen_1_7b_enabled = $true
     qwen4b_review_enabled = $true
     qwen4b_backend = 'qlora'
+    include_intent = [bool]$IncludeIntent
 } | ConvertTo-Json | Set-Content -LiteralPath $StatusPath -Encoding utf8
 
 $ExitCode = 1
@@ -50,6 +56,13 @@ try {
         $PythonExe, $Pipeline, $LogPath
     & $env:ComSpec /d /c $PipelineCommand
     $ExitCode = $LASTEXITCODE
+    if ($ExitCode -eq 0 -and $IncludeIntent) {
+        Add-Content -LiteralPath $LogPath -Encoding utf8 -Value "`n[POST-NLP] Running purchase intent and affiliate recommendations..."
+        $IntentShellCommand = '""{0}" -u "{1}" process_purchase_intent 1>> "{2}" 2>&1"' -f `
+            $PythonExe, $IntentCommand, $LogPath
+        & $env:ComSpec /d /c $IntentShellCommand
+        $ExitCode = $LASTEXITCODE
+    }
 }
 catch {
     $_ | Out-String | Add-Content -LiteralPath $LogPath -Encoding utf8
@@ -68,6 +81,7 @@ $State = if ($ExitCode -eq 0) { 'completed' } else { 'failed' }
     qwen_1_7b_enabled = $true
     qwen4b_review_enabled = $true
     qwen4b_backend = 'qlora'
+    include_intent = [bool]$IncludeIntent
 } | ConvertTo-Json | Set-Content -LiteralPath $StatusPath -Encoding utf8
 
 exit $ExitCode

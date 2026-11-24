@@ -10,6 +10,7 @@ from typing import List, Optional, Dict
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from db_handler import set_channel_status # Import thêm hàm này để cập nhật DB
+from quota_budget import QuotaBudgetExhausted, reserve_quota_units
 
 warnings.filterwarnings("ignore")
 BASE_DIR = Path(__file__).parent
@@ -80,7 +81,10 @@ def search_channels(youtube, keyword, max_results=50):
             q=keyword,
             type="channel",
             maxResults=max_results
-        )
+        ),
+        # YouTube Data API charges 100 units for search.list.  Discovery is
+        # deliberately a separate manual stage, so account for its real cost.
+        quota_units=100,
     )
 
     ids = set()
@@ -93,9 +97,22 @@ def build_youtube_client(api_key: str):
     return build("youtube", "v3", developerKey=api_key)
 
 
-def rate_limited_request(request, retries: int = 3, delay: float = 1.0):
+def rate_limited_request(
+    request,
+    retries: int = 3,
+    delay: float = 1.0,
+    *,
+    quota_units: int = 1,
+):
+    """Execute an API request after atomically reserving its quota units.
+
+    Every retry can consume quota too, therefore the reservation lives inside
+    the retry loop.  The active stage is selected through
+    ``YOUTUBE_QUOTA_STAGE`` by the metadata/comment/discovery entry point.
+    """
     last_exc = None
     for attempt in range(retries):
+        reserve_quota_units(quota_units)
         try:
             return request.execute()
         except Exception as e:
@@ -179,6 +196,8 @@ def get_all_videos_from_channel(youtube_client, channel_id, crawl_status="NONE",
                 # Nếu là lỗi khác (như 403 hết Quota, 500 lỗi server...)
                 print(f"      ⚠️ Lỗi API khi lấy video của kênh {channel_id}: {e}")
                 break # Thoát vòng lặp nhưng không đánh dấu chết kênh
+        except QuotaBudgetExhausted:
+            raise
         except Exception as e:
             print(f"      ❌ Lỗi không xác định: {e}")
             break

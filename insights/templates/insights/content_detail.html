@@ -1,0 +1,129 @@
+{% extends 'insights/base.html' %}
+{% block title %}{{ content.title }} | Social Affiliate Insights{% endblock %}
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+{% endblock %}
+{% block content %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <a href="{% url 'dashboard' %}">Kênh & phân tích</a><span>/</span>
+  {% if channel %}<a href="{% url 'channel_detail' channel.channel_id %}">{{ channel.name }}</a><span>/</span>{% endif %}
+  <a href="{% url 'channel_content' content.channel_id source_type %}">{{ source_type|title }}s</a><span>/</span>
+  <span>{{ content.title }}</span>
+</nav>
+
+<section class="hero compact content-hero">
+  <div>
+    <p class="eyebrow">{{ source_type|upper }} DETAIL</p>
+    <h1>{{ content.title }}</h1>
+    <p class="hero-copy">{% if channel %}{{ channel.name }} · {% endif %}{% if content.category %}{{ content.category }} · {% endif %}Mở rộng từ dữ liệu nguồn, không suy diễn từ tổng số kênh.</p>
+  </div>
+  <a class="outline-button" href="{% url 'channel_content' content.channel_id source_type %}">Về danh sách</a>
+</section>
+
+<section class="detail-stat-grid content-stat-grid">
+  <article><span>Views</span><strong>{{ content.view_count }}</strong></article>
+  <article><span>Likes</span><strong>{{ content.like_count }}</strong></article>
+  <article><span>Comments</span><strong>{{ content.comment_count }}</strong></article>
+  <article><span>Thời lượng</span><strong>{{ content.duration_display }}</strong></article>
+</section>
+
+{{ chart_data|json_script:"content-chart-data" }}
+<section class="chart-grid" aria-label="Biểu đồ nội dung">
+  <article class="panel chart-panel">
+    <p class="eyebrow">LINE CHART</p><h2>Nhịp bình luận theo ngày</h2>
+    <canvas id="activity-chart" aria-label="Biểu đồ nhịp bình luận"></canvas>
+  </article>
+  <article class="panel chart-panel">
+    <p class="eyebrow">BAR CHART</p><h2>Phân bố sentiment</h2>
+    {% if has_sentiment_data %}<canvas id="sentiment-bar-chart" aria-label="Biểu đồ sentiment"></canvas>{% else %}<p class="empty-state">Chưa có run NLP hoàn tất cho nội dung này.</p>{% endif %}
+  </article>
+  <article class="panel chart-panel">
+    <p class="eyebrow">PIE CHART</p><h2>Cờ ngữ cảnh cần lưu ý</h2>
+    {% if has_sentiment_data %}<canvas id="context-pie-chart" aria-label="Biểu đồ sarcasm và mixed sentiment"></canvas>{% else %}<p class="empty-state">Sarcasm/mixed sẽ hiển thị sau khi NLP được persist.</p>{% endif %}
+  </article>
+</section>
+
+<section class="two-column content-lower-grid">
+  <article class="panel recommendation-panel">
+    <p class="eyebrow">CONTENT-BASED MATCHING</p>
+    <h2>Gợi ý sản phẩm phù hợp</h2>
+    <p class="muted">Đây là khớp nội dung/intent giải thích được, không gắn nhãn SVM hoặc KNN khi chúng chưa được triển khai trong đồ án.</p>
+    {% if recommendations %}
+      <div class="recommendation-stack">
+      {% for recommendation in recommendations %}
+        <article class="recommendation-row">
+          <div><strong>{{ recommendation.product.name }}</strong><small>{{ recommendation.product.category }} · score {{ recommendation.relevance_score }}</small></div>
+          <div>
+            {% if recommendation.source == 'purchase_intent' %}<span class="pill eligible">{{ recommendation.recommendation_count }} intent</span>{% else %}<span class="pill content-match">Khớp nội dung</span>{% endif %}
+            {% if recommendation.matched_terms %}<small>{{ recommendation.matched_terms|join:", " }}</small>{% endif %}
+          </div>
+        </article>
+      {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty-state">Chưa có product khớp từ catalog hiện tại.</p>
+    {% endif %}
+  </article>
+  <article class="panel model-note">
+    <p class="eyebrow">TRACEABILITY</p>
+    <h2>Nhãn và logic</h2>
+    {% if run_id %}<p>Biểu đồ sentiment đọc từ NLP run <code>{{ run_id }}</code>.</p>{% else %}<p>Chưa có NLP run completed để nối nhãn vào bình luận.</p>{% endif %}
+    <p>Final sentiment: POS/NEU/NEG. Sarcasm và mixed sentiment là cờ ngữ cảnh; purchase intent chỉ gợi ý link khi có tín hiệu mua rõ ràng và không cần review.</p>
+  </article>
+</section>
+
+<section class="panel table-panel comments-panel">
+  <div class="panel-heading">
+    <div><p class="eyebrow">COMMENTS</p><h2>Bình luận và kết quả phân tích</h2></div>
+    <span class="table-count">{{ comments|length }} / {{ content.comment_count }} dòng</span>
+  </div>
+  {% if comments_truncated %}<p class="muted table-note">Chỉ nạp 250 bình luận mới nhất/lượt thích cao nhất để trang phản hồi nhanh; dữ liệu gốc vẫn lưu trong PostgreSQL.</p>{% endif %}
+  {% if comments %}
+  <div class="table-wrap scroll-table comment-scroll" role="region" aria-label="Bình luận nội dung" tabindex="0"><table>
+    <thead><tr><th>Bình luận</th><th>Likes</th><th>Ngày</th><th>Sentiment</th><th>Context</th><th>Purchase intent</th></tr></thead>
+    <tbody>
+    {% for comment in comments %}
+      <tr>
+        <td class="comment-cell">{{ comment.text }}{% if comment.is_reply %}<small>Reply</small>{% endif %}</td>
+        <td>{{ comment.like_count }}</td>
+        <td>{% if comment.published_at %}{{ comment.published_at|date:"d/m/Y H:i" }}{% else %}—{% endif %}</td>
+        <td><span class="sentiment-pill sentiment-{{ comment.final_label|lower }}">{{ comment.label_display }}</span></td>
+        <td>{% if comment.sarcasm %}<span class="pill review">sarcasm</span>{% endif %}{% if comment.mixed_sentiment %}<span class="pill content-match">mixed</span>{% endif %}{% if not comment.sarcasm and not comment.mixed_sentiment %}<span class="muted">—</span>{% endif %}</td>
+        <td>{% if comment.intent_label %}<strong>{{ comment.intent_label }}</strong><small>score {{ comment.intent_score }}</small>{% else %}<span class="muted">Chờ intent</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+    <p class="empty-state">Nội dung này chưa có bình luận trong corpus.</p>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  window.addEventListener("DOMContentLoaded", function () {
+    if (!window.Chart) return;
+    const dataNode = document.getElementById("content-chart-data");
+    if (!dataNode) return;
+    const chartData = JSON.parse(dataNode.textContent);
+    const common = { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { boxWidth: 12 } } } };
+    new Chart(document.getElementById("activity-chart"), {
+      type: "line",
+      data: { labels: chartData.activity.labels, datasets: [{ label: "Bình luận", data: chartData.activity.values, borderColor: "#e62117", backgroundColor: "rgba(230,33,23,.12)", tension: .28, fill: true, pointRadius: 2 }] },
+      options: { ...common, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+    const sentimentCanvas = document.getElementById("sentiment-bar-chart");
+    if (sentimentCanvas) new Chart(sentimentCanvas, {
+      type: "bar",
+      data: { labels: chartData.sentiment.labels, datasets: [{ label: "Bình luận", data: chartData.sentiment.values, backgroundColor: ["#07845e", "#708299", "#e62117"], borderRadius: 7 }] },
+      options: { ...common, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+    const contextCanvas = document.getElementById("context-pie-chart");
+    if (contextCanvas) new Chart(contextCanvas, {
+      type: "doughnut",
+      data: { labels: chartData.context_risk.labels, datasets: [{ data: chartData.context_risk.values, backgroundColor: ["#ee4d2d", "#efb322"] }] },
+      options: common
+    });
+  });
+</script>
+{% endblock %}

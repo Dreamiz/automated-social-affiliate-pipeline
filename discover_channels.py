@@ -1,3 +1,4 @@
+import os
 import time
 from api_youtube import (
     build_youtube_client,
@@ -8,10 +9,15 @@ from api_youtube import (
     API_KEYS
 )
 from db_handler import save_to_postgres, open_db_connection, close_db_connection
+from quota_budget import QuotaBudgetExhausted, format_quota_snapshot, quota_snapshot
 
 def fetch_and_save_discovered_channels():
     started = time.perf_counter()
+    # Discovery is intentionally a manual, separately budgeted operation.
+    # Its allowance defaults to zero until the owner explicitly assigns one.
+    os.environ["YOUTUBE_QUOTA_STAGE"] = "discovery"
     print("🚀 KHỞI ĐỘNG HỆ THỐNG ĐI SĂN KÊNH MỚI...")
+    print(format_quota_snapshot(quota_snapshot("discovery")))
 
     keys = [k for k in API_KEYS if k]
     if not keys:
@@ -77,6 +83,9 @@ def fetch_and_save_discovered_channels():
                 print(f"  ✅ Đã lưu {len(batch_channels_data)} kênh sống từ keyword '{keyword}'.")
                 keys_exhausted = 0
 
+        except QuotaBudgetExhausted as error:
+            print(f"🛑 Dừng discovery theo ngân sách đã cấu hình: {error}")
+            break
         except Exception as e:
             error_msg = str(e).lower()
             if 'quota' in error_msg or '403' in error_msg:
@@ -91,6 +100,7 @@ def fetch_and_save_discovered_channels():
                 print(f"❌ Lỗi mạng hoặc lỗi không xác định với từ khóa '{keyword}': {e}")
 
     close_db_connection()
+    print(format_quota_snapshot(quota_snapshot("discovery")))
     elapsed = time.perf_counter() - started
     print("✨ HOÀN THÀNH QUÁ TRÌNH THU THẬP KÊNH MỚI.")
     print(f"⏱️ Thời gian chạy: {elapsed:.2f}s ({elapsed / 60:.2f} phút)")
