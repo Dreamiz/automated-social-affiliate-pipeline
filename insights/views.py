@@ -8,6 +8,7 @@ from django.db.models import Count, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import render
 
+from .access import dashboard_access_required
 from .models import AffiliateProduct, AffiliateRecommendation, PurchaseIntentAssessment
 from .services.pipeline_repository import (
     fetch_channel,
@@ -71,6 +72,11 @@ def _requested_page(request) -> int:
         return max(1, int(request.GET.get("page", "1")))
     except (TypeError, ValueError):
         return 1
+
+
+def _requested_search(request) -> str:
+    """Normalize a user-entered explorer query before it reaches repository SQL."""
+    return " ".join(str(request.GET.get("q", "")).split())[:100]
 
 
 def _selected_run(request) -> str | None:
@@ -220,14 +226,17 @@ def _recommendations_for_context(
     ]
 
 
+@dashboard_access_required
 def dashboard(request):
     """Dashboard landing page: operational scope first, then channel drill-down."""
     overview = latest_run_overview()
     run_id = request.GET.get("run_id") or (overview or {}).get("run_id")
     scope = fetch_corpus_scope(DEFAULT_COUNTRY)
+    search_query = _requested_search(request)
     channel_page = fetch_channel_page(
         run_id=run_id,
         country=DEFAULT_COUNTRY,
+        search=search_query,
         page=_requested_page(request),
         page_size=CONTENT_PAGE_SIZE,
     )
@@ -246,9 +255,11 @@ def dashboard(request):
         "high_intent": high_intent,
         "catalog_count": _active_catalog_count(),
         "assessment_count": assessment_count,
+        "search_query": search_query,
     })
 
 
+@dashboard_access_required
 def channel_detail(request, channel_id: str):
     run_id = _selected_run(request)
     channel = fetch_channel(channel_id, run_id)
@@ -267,17 +278,20 @@ def channel_detail(request, channel_id: str):
     })
 
 
+@dashboard_access_required
 def channel_content(request, channel_id: str, source_type: str):
     run_id = _selected_run(request)
     channel = fetch_channel(channel_id, run_id)
     if channel is None:
         raise Http404("Không tìm thấy kênh trong corpus đang hiển thị.")
     _enrich_channel_intent_metrics([channel], run_id)
+    search_query = _requested_search(request)
     try:
         content_page = fetch_content_page(
             channel_id=channel_id,
             source_type=source_type,
             run_id=run_id,
+            search=search_query,
             page=_requested_page(request),
             page_size=CONTENT_PAGE_SIZE,
         )
@@ -290,9 +304,11 @@ def channel_content(request, channel_id: str, source_type: str):
         "source_type": source_type,
         "run_id": run_id or "",
         "total_pages": total_pages,
+        "search_query": search_query,
     })
 
 
+@dashboard_access_required
 def content_detail(request, source_type: str, content_id: str):
     run_id = _selected_run(request)
     try:
@@ -349,6 +365,7 @@ def content_detail(request, source_type: str, content_id: str):
     })
 
 
+@dashboard_access_required
 def catalog(request):
     category = request.GET.get("category", "")
     try:
@@ -366,6 +383,7 @@ def catalog(request):
     })
 
 
+@dashboard_access_required
 def summary_api(request):
     overview = latest_run_overview() or {}
     run_id = overview.get("run_id")

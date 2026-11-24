@@ -14,9 +14,17 @@
   <header class="site-header">
     <div class="brand"><span class="brand-mark">▶</span><span>Social Affiliate Insights</span></div>
     <nav aria-label="Điều hướng chính">
-      <a href="{% url 'dashboard' %}">Kênh & phân tích</a>
-      <a href="{% url 'catalog' %}">Affiliate catalog</a>
-      <a href="/admin/">Quản trị</a>
+      {% if request.user.is_authenticated %}
+        <a href="{% url 'dashboard' %}">Kênh & phân tích</a>
+        <a href="{% url 'catalog' %}">Affiliate catalog</a>
+        {% if request.user.is_staff %}<a href="/admin/">Quản trị</a>{% endif %}
+        <span class="account-name">{{ request.user.username }}</span>
+        <form class="logout-form" method="post" action="{% url 'logout' %}">
+          {% csrf_token %}<button type="submit">Đăng xuất</button>
+        </form>
+      {% else %}
+        <a href="{% url 'login' %}">Đăng nhập</a>
+      {% endif %}
     </nav>
   </header>
   <main class="page-shell">{% block content %}{% endblock %}</main>

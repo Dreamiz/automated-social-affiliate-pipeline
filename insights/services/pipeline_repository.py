@@ -57,6 +57,11 @@ def _as_int(value: Any) -> int:
         return 0
 
 
+def _normalise_search(value: str | None) -> str:
+    """Keep free-text explorer searches short, predictable and parameterised."""
+    return " ".join(str(value or "").split())[:100]
+
+
 def _normalise_rows(rows: list[dict[str, Any]], integer_fields: tuple[str, ...]) -> list[dict[str, Any]]:
     for row in rows:
         for field in integer_fields:
@@ -124,7 +129,11 @@ def fetch_corpus_scope(country: str = "VN") -> dict[str, Any]:
             """
             SELECT
                 (SELECT COUNT(*) FROM youtube_channels channel
-                 WHERE UPPER(COALESCE(channel.country, '')) = %s) AS channel_count,
+                 WHERE UPPER(COALESCE(channel.country, '')) = %s
+                   AND (
+                       EXISTS (SELECT 1 FROM videos video WHERE video.channel_id = channel.channel_id)
+                       OR EXISTS (SELECT 1 FROM youtube_shorts short WHERE short.channel_id = channel.channel_id)
+                   )) AS channel_count,
                 (SELECT COUNT(*) FROM videos video
                  INNER JOIN youtube_channels channel ON channel.channel_id = video.channel_id
                  WHERE UPPER(COALESCE(channel.country, '')) = %s) AS video_count,
@@ -161,6 +170,7 @@ def fetch_channel_page(
     *,
     run_id: str | None,
     country: str = "VN",
+    search: str = "",
     page: int = 1,
     page_size: int = 50,
 ) -> dict[str, Any]:
@@ -170,14 +180,25 @@ def fetch_channel_page(
     page_size = min(100, max(10, int(page_size)))
     offset = (page - 1) * page_size
     selected_run = run_id or ""
+    search = _normalise_search(search)
+    search_pattern = f"%{search}%"
     try:
         total_row = _query_one(
             """
             SELECT COUNT(*) AS total
-            FROM youtube_channels
-            WHERE UPPER(COALESCE(country, '')) = %s
+            FROM youtube_channels channel
+            WHERE UPPER(COALESCE(channel.country, '')) = %s
+              AND (
+                  EXISTS (SELECT 1 FROM videos video WHERE video.channel_id = channel.channel_id)
+                  OR EXISTS (SELECT 1 FROM youtube_shorts short WHERE short.channel_id = channel.channel_id)
+              )
+              AND (
+                  %s = ''
+                  OR channel.name ILIKE %s
+                  OR channel.channel_id ILIKE %s
+              )
             """,
-            [country],
+            [country, search, search_pattern, search_pattern],
         )
         rows = _query_rows(
             """
@@ -240,14 +261,21 @@ def fetch_channel_page(
             LEFT JOIN comment_counts ON comment_counts.channel_id = channel.channel_id
             LEFT JOIN final_labels ON final_labels.channel_id = channel.channel_id
             WHERE UPPER(COALESCE(channel.country, '')) = %s
-            -- Channels with collected comments are actionable first: their
-            -- Video/Short links lead somewhere and can feed the NLP cascade.
+              AND (
+                  COALESCE(video_counts.video_count, 0) > 0
+                  OR COALESCE(short_counts.short_count, 0) > 0
+              )
+              AND (
+                  %s = ''
+                  OR channel.name ILIKE %s
+                  OR channel.channel_id ILIKE %s
+              )
             ORDER BY COALESCE(comment_counts.comment_count, 0) DESC,
                      (COALESCE(video_counts.video_count, 0) + COALESCE(short_counts.short_count, 0)) DESC,
                      channel.views DESC, channel.subscribers DESC, channel.name ASC
             LIMIT %s OFFSET %s
             """,
-            [selected_run, country, page_size, offset],
+            [selected_run, country, search, search_pattern, search_pattern, page_size, offset],
         )
     except DatabaseError:
         return {"available": False, "items": [], "total": 0, "page": page, "page_size": page_size}
@@ -334,6 +362,7 @@ def fetch_content_page(
     channel_id: str,
     source_type: str,
     run_id: str | None,
+    search: str = "",
     page: int = 1,
     page_size: int = 50,
 ) -> dict[str, Any]:
@@ -343,8 +372,18 @@ def fetch_content_page(
     page_size = min(100, max(10, int(page_size)))
     offset = (page - 1) * page_size
     selected_run = run_id or ""
+    search = _normalise_search(search)
+    search_pattern = f"%{search}%"
     try:
-        total_row = _query_one(f"SELECT COUNT(*) AS total FROM {table} WHERE channel_id = %s", [channel_id])
+        total_row = _query_one(
+            f"""
+            SELECT COUNT(*) AS total
+            FROM {table} item
+            WHERE item.channel_id = %s
+              AND (%s = '' OR item.title ILIKE %s OR item.video_id ILIKE %s)
+            """,
+            [channel_id, search, search_pattern, search_pattern],
+        )
         rows = _query_rows(
             f"""
             WITH comment_counts AS (
@@ -382,10 +421,22 @@ def fetch_content_page(
             LEFT JOIN comment_counts ON comment_counts.video_id = item.video_id
             LEFT JOIN ranked_labels ON ranked_labels.video_id = item.video_id AND ranked_labels.label_rank = 1
             WHERE item.channel_id = %s
+              AND (%s = '' OR item.title ILIKE %s OR item.video_id ILIKE %s)
             ORDER BY item.view_count DESC, item.published_at DESC NULLS LAST, item.title ASC
             LIMIT %s OFFSET %s
             """,
-            [channel_id, source_type, selected_run, channel_id, channel_id, page_size, offset],
+            [
+                channel_id,
+                source_type,
+                selected_run,
+                channel_id,
+                channel_id,
+                search,
+                search_pattern,
+                search_pattern,
+                page_size,
+                offset,
+            ],
         )
     except DatabaseError:
         return {

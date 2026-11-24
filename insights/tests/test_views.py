@@ -1,10 +1,46 @@
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.test import TestCase
 from django.urls import reverse
 
+from insights.access import DASHBOARD_VIEWER_GROUP, ensure_dashboard_roles
+
 
 class DashboardViewTests(TestCase):
+    def setUp(self):
+        ensure_dashboard_roles()
+        self.user = get_user_model().objects.create_user(
+            username="dashboard-viewer",
+            password="test-password",
+        )
+        self.user.groups.add(Group.objects.get(name=DASHBOARD_VIEWER_GROUP))
+        self.client.force_login(self.user)
+
+    def test_dashboard_requires_admin_issued_role_but_health_stays_public(self):
+        self.client.logout()
+
+        dashboard = self.client.get(reverse("dashboard"))
+        summary = self.client.get(reverse("summary_api"))
+        health = self.client.get(reverse("health"))
+
+        assert dashboard.status_code == 302
+        assert dashboard.url.startswith(reverse("login"))
+        assert summary.status_code == 302
+        assert health.status_code == 200
+
+    def test_authenticated_user_without_role_is_forbidden(self):
+        no_role = get_user_model().objects.create_user(
+            username="not-issued",
+            password="test-password",
+        )
+        self.client.force_login(no_role)
+
+        response = self.client.get(reverse("dashboard"))
+
+        assert response.status_code == 403
+
     def test_dashboard_renders_when_no_operational_nlp_tables_exist_yet(self):
         response = self.client.get(reverse("dashboard"))
 
@@ -61,7 +97,7 @@ class DashboardViewTests(TestCase):
             }],
         }
 
-        response = self.client.get(reverse("dashboard"))
+        response = self.client.get(reverse("dashboard"), {"q": "Kênh kiểm thử"})
 
         assert response.status_code == 200
         body = response.content.decode()
@@ -69,6 +105,8 @@ class DashboardViewTests(TestCase):
         assert "https://example.test/channel-thumbnail.jpg" in body
         assert reverse("channel_content", args=["UC-test", "video"]) in body
         assert "Intent / affiliate" in body
+        assert 'name="q"' in body
+        assert fetch_channel_page.call_args.kwargs["search"] == "Kênh kiểm thử"
 
     @patch("insights.views.fetch_content_page")
     @patch("insights.views.fetch_channel")
@@ -114,7 +152,10 @@ class DashboardViewTests(TestCase):
             }],
         }
 
-        response = self.client.get(reverse("channel_content", args=["UC-test", "video"]))
+        response = self.client.get(
+            reverse("channel_content", args=["UC-test", "video"]),
+            {"q": "Video kiểm thử"},
+        )
 
         assert response.status_code == 200
         body = response.content.decode()
@@ -122,6 +163,7 @@ class DashboardViewTests(TestCase):
         assert "scroll-table" in body
         assert reverse("content_detail", args=["video", "video-test"]) in body
         assert "https://i.ytimg.com/vi/video-test/hqdefault.jpg" in body
+        assert fetch_content_page.call_args.kwargs["search"] == "Video kiểm thử"
 
     @patch("insights.views._recommendations_for_context", return_value=[])
     @patch("insights.views.fetch_channel")
@@ -152,4 +194,6 @@ class DashboardViewTests(TestCase):
         response = self.client.get(reverse("channel_detail", args=["UC-test"]))
 
         assert response.status_code == 200
-        assert "https://example.test/channel-thumbnail.jpg" in response.content.decode()
+        body = response.content.decode()
+        assert "https://example.test/channel-thumbnail.jpg" in body
+        assert "data-initial" not in body

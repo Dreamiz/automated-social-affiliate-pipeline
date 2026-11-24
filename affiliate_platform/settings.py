@@ -130,6 +130,12 @@ STORAGES = {
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# The dashboard is private. Render's /health/ endpoint remains intentionally
+# public so the hosting platform can monitor the web service.
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "dashboard"
+LOGOUT_REDIRECT_URL = "login"
+
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = env_flag("DJANGO_SECURE_COOKIES", default=bool(os.getenv("RENDER")))
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE

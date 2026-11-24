@@ -203,6 +203,16 @@ python backfill_channel_thumbnails.py --country VN
 `channels.list` hỗ trợ tối đa 50 Channel/request; với 1.938 kênh VN, lượt
 backfill đầy đủ tối đa khoảng 39 quota units ở stage `discovery`.
 
+Khi Django đang dùng PostgreSQL Render riêng, đồng bộ **chỉ** avatar metadata
+sau bước backfill (không copy lại Video/Short/comment) bằng External Database
+URL ở biến môi trường của phiên PowerShell:
+
+```powershell
+$env:DATABASE_URL = 'postgresql://…?sslmode=require'
+venv\Scripts\python.exe scripts\sync_render_channel_thumbnails.py --country VN
+Remove-Item Env:DATABASE_URL
+```
+
 ### Luồng 2 — Chạy pipeline NLP
 
 ```powershell
@@ -675,7 +685,36 @@ từ `youtube_channels.metadata.thumbnails` đã lưu khi channel discovery; Vid
 tạo trực tiếp từ `video_id` theo URL
 `https://i.ytimg.com/vi/<video_id>/hqdefault.jpg`. Cách này không cần crawl lại,
 không cần migration và không tiêu thêm YouTube API quota; nếu ảnh nguồn không còn,
-giao diện chỉ hiện placeholder thay vì làm hỏng bảng.
+giao diện ẩn ảnh đó thay vì thay bằng ký tự đầu tên Channel hoặc làm hỏng bảng.
+
+### Dashboard riêng tư, user và tìm kiếm
+
+Dashboard, trang Channel/Video/Short, catalog và `/api/summary/` yêu cầu đăng
+nhập. Chỉ `superuser` hoặc user thuộc một trong hai group `Dashboard Viewer` /
+`Dashboard Analyst` mới đọc được dữ liệu; `/health/` vẫn công khai để Render
+health check hoạt động. Admin cấp/thu quyền bằng Django Admin (`/admin/`) hoặc
+bằng các lệnh không lưu password vào Git:
+
+```powershell
+# Chạy một lần cho mỗi database sau khi đã migrate schema Django.
+venv\Scripts\python.exe manage.py migrate
+venv\Scripts\python.exe manage.py bootstrap_dashboard_roles
+
+# Tạo admin; password chỉ sống trong process PowerShell hiện tại
+$env:DASHBOARD_USER_PASSWORD = 'đổi-thành-mật-khẩu-mạnh'
+venv\Scripts\python.exe manage.py provision_dashboard_user --username quan_admin --role admin
+Remove-Item Env:DASHBOARD_USER_PASSWORD
+
+# Tạo Viewer/Analyst. Thêm --reset-password chỉ khi chủ động reset user đã có.
+$env:DASHBOARD_USER_PASSWORD = 'đổi-thành-mật-khẩu-mạnh'
+venv\Scripts\python.exe manage.py provision_dashboard_user --username analyst_01 --role analyst
+Remove-Item Env:DASHBOARD_USER_PASSWORD
+```
+
+Dashboard tự ẩn các Channel chưa có Video/Short khỏi bảng để tránh loãng, nhưng
+không xóa chúng khỏi PostgreSQL. Ô tìm kiếm Channel hỗ trợ tên/Channel ID; ô ở
+danh sách Video hoặc Short hỗ trợ tiêu đề/Video ID. Kết quả tìm kiếm vẫn giữ
+phân trang và không ảnh hưởng bất kỳ dữ liệu nguồn nào.
 
 ### Render, GitHub Actions và giới hạn GPU
 
@@ -724,6 +763,7 @@ chính thức: [Django trên Render](https://render.com/docs/deploy-django) và
 | `run_comments_by_channel.py` | Crawl comment của kênh VN, có crawl state và giới hạn quota. |
 | `quota_budget.py` | Sổ quota PostgreSQL chia 50/50 metadata/comment; discovery cần budget riêng. |
 | `scripts/bootstrap_render_corpus.py` | Upsert corpus theo `snippet.country` từ local Postgres lên database Render, không crawl lại. |
+| `scripts/sync_render_channel_thumbnails.py` | Đồng bộ riêng avatar Channel từ local PostgreSQL lên Render, không copy lại toàn bộ corpus. |
 | `run_product_pipeline.py` | Entry point chuẩn: metadata → comment → NLP → intent; không discovery. |
 | `db_handler.py` | PostgreSQL connection pool, schema và persist output NLP; hỗ trợ `DATABASE_URL`. |
 | `sql/001_operational_schema.sql` | Bootstrap schema cho PostgreSQL local Docker/Render. |
@@ -732,6 +772,9 @@ chính thức: [Django trên Render](https://render.com/docs/deploy-django) và
 | `run_test_pipeline.py` | Pipeline NLP chính, lưu run versioned/audit vào PostgreSQL. |
 | `insights/services/purchase_intent.py` | Rule giải thích được cho `READY_TO_BUY`/`CONSIDERING`/`RESEARCHING`/`NO_INTENT`. |
 | `insights/services/recommendations.py` | Content-based matching có matched terms, không dùng black-box/fake link. |
+| `insights/access.py` | Chính sách role cho dashboard: superuser, Dashboard Viewer và Dashboard Analyst. |
+| `insights/management/commands/bootstrap_dashboard_roles.py` | Tạo group dashboard có thể chạy lặp lại an toàn. |
+| `insights/management/commands/provision_dashboard_user.py` | Tạo/cập nhật user bằng password chỉ có trong biến môi trường của phiên chạy. |
 | `insights/` | Django models, admin, dashboard, API summary và management commands. |
 | `docker-compose.yml` | Local Django + PostgreSQL; profile `orchestration` bổ sung Airflow. |
 | `airflow/dags/social_affiliate_product_pipeline.py` | DAG chính không discovery kênh. |

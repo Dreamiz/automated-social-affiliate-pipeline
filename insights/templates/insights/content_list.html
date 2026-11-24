@@ -21,6 +21,13 @@
     <div><p class="eyebrow">CONTENT EXPLORER</p><h2>{{ content_page.total }} {{ content_page.source_name|lower }} có trong corpus</h2></div>
     <span class="table-count">Trang {{ content_page.page }} / {{ total_pages }}</span>
   </div>
+  <form class="explorer-search" method="get" role="search" aria-label="Tìm kiếm {{ content_page.source_name|lower }}">
+    {% if run_id %}<input type="hidden" name="run_id" value="{{ run_id }}">{% endif %}
+    <label for="content-search">Tìm {{ content_page.source_name|lower }}</label>
+    <input id="content-search" name="q" type="search" value="{{ search_query }}" placeholder="Tiêu đề hoặc Video ID" maxlength="100">
+    <button class="search-button" type="submit">Tìm kiếm</button>
+    {% if search_query %}<a class="outline-button" href="{% url 'channel_content' channel.channel_id source_type %}{% if run_id %}?run_id={{ run_id|urlencode }}{% endif %}">Xóa lọc</a>{% endif %}
+  </form>
   {% if content_page.items %}
     <div class="table-wrap scroll-table" role="region" aria-label="Danh sách nội dung" tabindex="0"><table>
       <thead><tr><th>Tiêu đề</th><th>Views</th><th>Likes</th><th>Comments</th><th>Ngày đăng</th><th>Final label</th></tr></thead>
@@ -30,7 +37,7 @@
           <td class="content-title-cell">
             <div class="content-title-with-thumbnail">
               <span class="content-thumbnail" aria-hidden="true">
-                <img src="https://i.ytimg.com/vi/{{ item.video_id }}/hqdefault.jpg" alt="" loading="lazy" width="160" height="90" referrerpolicy="no-referrer" onerror="this.remove()">
+                <img src="https://i.ytimg.com/vi/{{ item.video_id }}/hqdefault.jpg" alt="" loading="lazy" width="160" height="90" referrerpolicy="no-referrer" onerror="this.closest('.content-thumbnail').remove()">
               </span>
               <div>
                 <a class="content-link" href="{% url 'content_detail' source_type item.video_id %}">{{ item.title }}</a>
@@ -48,12 +55,12 @@
       </tbody>
     </table></div>
     <nav class="pagination" aria-label="Phân trang nội dung">
-      {% if content_page.page > 1 %}<a class="outline-button" href="?page={{ content_page.page|add:'-1' }}">Trang trước</a>{% endif %}
+      {% if content_page.page > 1 %}<a class="outline-button" href="?page={{ content_page.page|add:'-1' }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang trước</a>{% endif %}
       <span>Hiển thị tối đa {{ content_page.page_size }} dòng/trang; cuộn bảng để xem đầy đủ trang hiện tại.</span>
-      {% if content_page.page < total_pages %}<a class="outline-button" href="?page={{ content_page.page|add:'1' }}">Trang sau</a>{% endif %}
+      {% if content_page.page < total_pages %}<a class="outline-button" href="?page={{ content_page.page|add:'1' }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang sau</a>{% endif %}
     </nav>
   {% else %}
-    <p class="empty-state">Chưa có {{ content_page.source_name|lower }} cho kênh này.</p>
+    <p class="empty-state">{% if search_query %}Không tìm thấy {{ content_page.source_name|lower }} khớp với “{{ search_query }}”.{% else %}Chưa có {{ content_page.source_name|lower }} cho kênh này.{% endif %}</p>
   {% endif %}
 </section>
 {% endblock %}

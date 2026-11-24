@@ -73,14 +73,6 @@
   width: 56px;
 }
 
-.channel-thumbnail::before {
-  color: #fff;
-  content: attr(data-initial);
-  font-size: 1.15rem;
-  font-weight: 800;
-  line-height: 1;
-}
-
 .channel-thumbnail img {
   height: 100%;
   inset: 0;

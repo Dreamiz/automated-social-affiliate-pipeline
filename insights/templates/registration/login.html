@@ -1,0 +1,22 @@
+{% extends 'insights/base.html' %}
+{% block title %}Đăng nhập | Social Affiliate Insights{% endblock %}
+{% block content %}
+<section class="auth-shell">
+  <div class="auth-card">
+    <p class="eyebrow">PRIVATE DASHBOARD</p>
+    <h1>Đăng nhập hệ thống</h1>
+    <p class="muted">Chỉ tài khoản đang hoạt động và đã được quản trị viên cấp vai trò mới xem được dữ liệu dashboard.</p>
+    <form method="post" class="auth-form">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+      <label for="id_username">Tên đăng nhập</label>
+      <input id="id_username" name="username" type="text" autocomplete="username" required autofocus>
+      <label for="id_password">Mật khẩu</label>
+      <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      <button class="admin-button" type="submit">Đăng nhập</button>
+    </form>
+    <p class="auth-help">Cần tài khoản? Liên hệ quản trị viên để được tạo và gán quyền trong Django Admin.</p>
+  </div>
+</section>
+{% endblock %}

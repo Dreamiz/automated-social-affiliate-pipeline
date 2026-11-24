@@ -12,11 +12,9 @@
     <p class="hero-copy">Mở Video hoặc Short để xem lượt xem riêng, phân bố sentiment, bình luận và gợi ý sản phẩm theo dữ liệu thực tế.</p>
   </div>
   <div class="channel-hero-actions">
-    <span class="channel-thumbnail channel-hero-thumbnail" aria-hidden="true" data-initial="{{ channel.name|first|upper }}">
-      {% if channel.thumbnail_url %}
-        <img src="{{ channel.thumbnail_url }}" alt="" loading="eager" width="96" height="96" referrerpolicy="no-referrer" onerror="this.remove()">
-      {% endif %}
-    </span>
+    {% if channel.thumbnail_url %}<span class="channel-thumbnail channel-hero-thumbnail" aria-hidden="true">
+      <img src="{{ channel.thumbnail_url }}" alt="" loading="eager" width="96" height="96" referrerpolicy="no-referrer" onerror="this.closest('.channel-thumbnail').remove()">
+    </span>{% endif %}
     <span class="sentiment-pill large sentiment-{{ channel.final_label|lower }}">{{ channel.label_display }}</span>
   </div>
 </section>
