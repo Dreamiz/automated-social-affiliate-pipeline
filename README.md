@@ -692,7 +692,8 @@ giao diện ẩn ảnh đó thay vì thay bằng ký tự đầu tên Channel ho
 Dashboard, trang Channel/Video/Short, catalog và `/api/summary/` yêu cầu đăng
 nhập. Chỉ `superuser` hoặc user thuộc một trong hai group `Dashboard Viewer` /
 `Dashboard Analyst` mới đọc được dữ liệu; `/health/` vẫn công khai để Render
-health check hoạt động. Admin cấp/thu quyền bằng Django Admin (`/admin/`) hoặc
+health check hoạt động. Build Render tự chạy `bootstrap_dashboard_roles` sau
+`migrate`, nên hai group quyền luôn có sẵn trước khi tạo user. Admin cấp/thu quyền bằng Django Admin (`/admin/`) hoặc
 bằng các lệnh không lưu password vào Git:
 
 ```powershell
