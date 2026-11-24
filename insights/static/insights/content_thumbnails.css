@@ -1,0 +1,138 @@
+/* Video/Short thumbnail cards derive from the stable YouTube video ID.
+   The :before fallback remains visible if a source thumbnail no longer exists. */
+.content-title-with-thumbnail {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+}
+
+.content-thumbnail {
+  align-items: center;
+  aspect-ratio: 16 / 9;
+  background: linear-gradient(135deg, #2d3440, #77808d);
+  border: 1px solid #d8dde5;
+  border-radius: 9px;
+  display: flex;
+  flex: 0 0 160px;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.content-thumbnail::before {
+  color: #fff;
+  content: "▶";
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.content-thumbnail img {
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+  position: absolute;
+  width: 100%;
+  z-index: 1;
+}
+
+.content-hero-actions {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+}
+
+.content-hero-thumbnail {
+  flex-basis: 180px;
+  width: 320px;
+}
+
+.content-hero-thumbnail::before {
+  font-size: 2rem;
+}
+
+.channel-name-with-thumbnail {
+  align-items: center;
+  display: flex;
+  gap: .8rem;
+}
+
+.channel-thumbnail {
+  align-items: center;
+  background: linear-gradient(135deg, #ea2f2f, #fa9944);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #e3e5e8;
+  display: flex;
+  flex: 0 0 56px;
+  height: 56px;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+  width: 56px;
+}
+
+.channel-thumbnail::before {
+  color: #fff;
+  content: attr(data-initial);
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.channel-thumbnail img {
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+  position: absolute;
+  width: 100%;
+  z-index: 1;
+}
+
+.channel-hero-actions {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+}
+
+.channel-hero-thumbnail {
+  flex-basis: 96px;
+  height: 96px;
+  width: 96px;
+}
+
+@media (max-width: 620px) {
+  .content-title-with-thumbnail {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .content-thumbnail {
+    flex-basis: auto;
+    width: 144px;
+  }
+
+  .content-hero-actions {
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .content-hero-thumbnail {
+    width: 100%;
+  }
+
+  .content-hero-actions .outline-button {
+    text-align: center;
+  }
+
+  .channel-hero-actions {
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .channel-hero-thumbnail {
+    align-self: center;
+  }
+}

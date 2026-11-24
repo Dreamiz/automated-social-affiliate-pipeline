@@ -63,9 +63,18 @@
         {% for row in channel_page.items %}
           <tr>
             <td class="channel-name-cell">
-              <a class="channel-link" href="{% url 'channel_detail' row.channel_id %}">{{ row.name }}</a>
-              {% if row.category %}<small>{{ row.category }}</small>{% endif %}
-              <small>{{ row.comment_count }} bình luận raw</small>
+              <div class="channel-name-with-thumbnail">
+                <span class="channel-thumbnail" aria-hidden="true" data-initial="{{ row.name|first|upper }}">
+                  {% if row.thumbnail_url %}
+                    <img src="{{ row.thumbnail_url }}" alt="" loading="lazy" width="56" height="56" referrerpolicy="no-referrer" onerror="this.remove()">
+                  {% endif %}
+                </span>
+                <div>
+                  <a class="channel-link" href="{% url 'channel_detail' row.channel_id %}">{{ row.name }}</a>
+                  {% if row.category %}<small>{{ row.category }}</small>{% endif %}
+                  <small>{{ row.comment_count }} bình luận raw</small>
+                </div>
+              </div>
             </td>
             <td><a class="count-link video" href="{% url 'channel_content' row.channel_id 'video' %}">{{ row.video_count }}</a></td>
             <td><a class="count-link short" href="{% url 'channel_content' row.channel_id 'short' %}">{{ row.short_count }}</a></td>

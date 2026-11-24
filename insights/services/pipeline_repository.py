@@ -220,6 +220,12 @@ def fetch_channel_page(
             SELECT
                 channel.channel_id,
                 channel.name,
+                COALESCE(
+                    channel.metadata #>> '{thumbnails,high,url}',
+                    channel.metadata #>> '{thumbnails,medium,url}',
+                    channel.metadata #>> '{thumbnails,default,url}',
+                    ''
+                ) AS thumbnail_url,
                 COALESCE(channel.category, '') AS category,
                 COALESCE(channel.views, 0) AS total_views,
                 COALESCE(channel.subscribers, 0) AS subscribers,
@@ -278,6 +284,12 @@ def fetch_channel(channel_id: str, run_id: str | None) -> dict[str, Any] | None:
             SELECT
                 channel.channel_id,
                 channel.name,
+                COALESCE(
+                    channel.metadata #>> '{thumbnails,high,url}',
+                    channel.metadata #>> '{thumbnails,medium,url}',
+                    channel.metadata #>> '{thumbnails,default,url}',
+                    ''
+                ) AS thumbnail_url,
                 COALESCE(channel.category, '') AS category,
                 COALESCE(channel.country, '') AS country,
                 COALESCE(channel.views, 0) AS total_views,

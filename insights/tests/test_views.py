@@ -46,6 +46,7 @@ class DashboardViewTests(TestCase):
             "items": [{
                 "channel_id": "UC-test",
                 "name": "Kênh kiểm thử",
+                "thumbnail_url": "https://example.test/channel-thumbnail.jpg",
                 "category": "technology",
                 "total_views": 100,
                 "subscribers": 20,
@@ -65,6 +66,7 @@ class DashboardViewTests(TestCase):
         assert response.status_code == 200
         body = response.content.decode()
         assert "Kênh kiểm thử" in body
+        assert "https://example.test/channel-thumbnail.jpg" in body
         assert reverse("channel_content", args=["UC-test", "video"]) in body
         assert "Intent / affiliate" in body
 
@@ -81,6 +83,7 @@ class DashboardViewTests(TestCase):
         fetch_channel.return_value = {
             "channel_id": "UC-test",
             "name": "Kênh kiểm thử",
+            "thumbnail_url": "https://example.test/channel-thumbnail.jpg",
             "total_views": 100,
             "subscribers": 20,
             "comment_count": 5,
@@ -118,3 +121,35 @@ class DashboardViewTests(TestCase):
         assert "Video kiểm thử" in body
         assert "scroll-table" in body
         assert reverse("content_detail", args=["video", "video-test"]) in body
+        assert "https://i.ytimg.com/vi/video-test/hqdefault.jpg" in body
+
+    @patch("insights.views._recommendations_for_context", return_value=[])
+    @patch("insights.views.fetch_channel")
+    @patch("insights.views.latest_completed_run_id")
+    def test_channel_profile_renders_official_thumbnail(
+        self,
+        latest_completed_run_id,
+        fetch_channel,
+        _recommendations_for_context,
+    ):
+        latest_completed_run_id.return_value = None
+        fetch_channel.return_value = {
+            "channel_id": "UC-test",
+            "name": "Kênh kiểm thử",
+            "thumbnail_url": "https://example.test/channel-thumbnail.jpg",
+            "total_views": 100,
+            "subscribers": 20,
+            "comment_count": 5,
+            "video_count": 1,
+            "short_count": 0,
+            "final_label": "POS",
+            "label_display": "Tích cực",
+            "category": "technology",
+            "intent_signal_count": 0,
+            "affiliate_ready_count": 0,
+        }
+
+        response = self.client.get(reverse("channel_detail", args=["UC-test"]))
+
+        assert response.status_code == 200
+        assert "https://example.test/channel-thumbnail.jpg" in response.content.decode()

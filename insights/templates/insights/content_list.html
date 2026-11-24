@@ -27,7 +27,17 @@
       <tbody>
       {% for item in content_page.items %}
         <tr>
-          <td class="content-title-cell"><a class="content-link" href="{% url 'content_detail' source_type item.video_id %}">{{ item.title }}</a>{% if item.category %}<small>{{ item.category }}</small>{% endif %}</td>
+          <td class="content-title-cell">
+            <div class="content-title-with-thumbnail">
+              <span class="content-thumbnail" aria-hidden="true">
+                <img src="https://i.ytimg.com/vi/{{ item.video_id }}/hqdefault.jpg" alt="" loading="lazy" width="160" height="90" referrerpolicy="no-referrer" onerror="this.remove()">
+              </span>
+              <div>
+                <a class="content-link" href="{% url 'content_detail' source_type item.video_id %}">{{ item.title }}</a>
+                {% if item.category %}<small>{{ item.category }}</small>{% endif %}
+              </div>
+            </div>
+          </td>
           <td>{{ item.view_count }}</td>
           <td>{{ item.like_count }}</td>
           <td>{{ item.comment_count }}</td>

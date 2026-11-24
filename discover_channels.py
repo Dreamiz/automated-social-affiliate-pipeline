@@ -69,6 +69,7 @@ def fetch_and_save_discovered_channels():
                     "channel_id": cid,
                     "name": snippet.get("title"),
                     "description": snippet.get("description"),
+                    "thumbnails": snippet.get("thumbnails"),
                     "country": snippet.get("country"),
                     "category": v_category,
                     "subscribers": int(stats.get("subscriberCount", 0) or 0),

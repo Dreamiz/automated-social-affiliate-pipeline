@@ -17,7 +17,12 @@
     <h1>{{ content.title }}</h1>
     <p class="hero-copy">{% if channel %}{{ channel.name }} · {% endif %}{% if content.category %}{{ content.category }} · {% endif %}Mở rộng từ dữ liệu nguồn, không suy diễn từ tổng số kênh.</p>
   </div>
-  <a class="outline-button" href="{% url 'channel_content' content.channel_id source_type %}">Về danh sách</a>
+  <div class="content-hero-actions">
+    <span class="content-thumbnail content-hero-thumbnail">
+      <img src="https://i.ytimg.com/vi/{{ content.video_id }}/hqdefault.jpg" alt="Thumbnail của {{ content.title }}" loading="eager" width="320" height="180" referrerpolicy="no-referrer" onerror="this.remove()">
+    </span>
+    <a class="outline-button" href="{% url 'channel_content' content.channel_id source_type %}">Về danh sách</a>
+  </div>
 </section>
 
 <section class="detail-stat-grid content-stat-grid">

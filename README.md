@@ -191,6 +191,18 @@ Discovery kênh mặc định có budget bằng 0 để tránh hao quota ngoài 
 khi thật sự muốn discovery mới đặt `YOUTUBE_DISCOVERY_QUOTA_UNITS` thành một số
 dương cho lần chạy đó.
 
+Nếu dashboard còn thiếu avatar Channel vì dữ liệu cũ chưa lưu
+`snippet.thumbnails`, chỉ backfill phần ảnh (không crawl Video/Short/comment,
+và không dùng phần quota metadata/comment của luồng sản phẩm):
+
+```powershell
+$env:YOUTUBE_DISCOVERY_QUOTA_UNITS=50
+python backfill_channel_thumbnails.py --country VN
+```
+
+`channels.list` hỗ trợ tối đa 50 Channel/request; với 1.938 kênh VN, lượt
+backfill đầy đủ tối đa khoảng 39 quota units ở stage `discovery`.
+
 ### Luồng 2 — Chạy pipeline NLP
 
 ```powershell
@@ -658,6 +670,13 @@ chưa có dữ liệu. Biểu đồ hiện sử dụng dữ liệu nguồn và k
 cascade đã lưu. Dự án chưa triển khai SVM/KNN, nên giao diện không gọi nhầm các
 biểu đồ này là SVM/KNN.
 
+Mỗi Channel, Video và Short trong dashboard đều có thumbnail. Avatar Channel lấy
+từ `youtube_channels.metadata.thumbnails` đã lưu khi channel discovery; Video/Short
+tạo trực tiếp từ `video_id` theo URL
+`https://i.ytimg.com/vi/<video_id>/hqdefault.jpg`. Cách này không cần crawl lại,
+không cần migration và không tiêu thêm YouTube API quota; nếu ảnh nguồn không còn,
+giao diện chỉ hiện placeholder thay vì làm hỏng bảng.
+
 ### Render, GitHub Actions và giới hạn GPU
 
 `render.yaml` tạo một web service Django và Render PostgreSQL ở cấu hình free;
@@ -709,6 +728,7 @@ chính thức: [Django trên Render](https://render.com/docs/deploy-django) và
 | `db_handler.py` | PostgreSQL connection pool, schema và persist output NLP; hỗ trợ `DATABASE_URL`. |
 | `sql/001_operational_schema.sql` | Bootstrap schema cho PostgreSQL local Docker/Render. |
 | `channel_country_backfill.py` | Bổ sung `snippet.country`. |
+| `backfill_channel_thumbnails.py` | Backfill avatar Channel từ `snippet.thumbnails`, tách quota discovery và không crawl nội dung/comment. |
 | `run_test_pipeline.py` | Pipeline NLP chính, lưu run versioned/audit vào PostgreSQL. |
 | `insights/services/purchase_intent.py` | Rule giải thích được cho `READY_TO_BUY`/`CONSIDERING`/`RESEARCHING`/`NO_INTENT`. |
 | `insights/services/recommendations.py` | Content-based matching có matched terms, không dùng black-box/fake link. |

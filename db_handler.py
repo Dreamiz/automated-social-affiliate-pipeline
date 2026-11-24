@@ -561,6 +561,57 @@ def update_channel_countries(country_rows: List[Dict]):
         if conn:
             db_pool.putconn(conn)
 
+
+def update_channel_thumbnails(thumbnail_rows: List[Dict]):
+    """Merge official YouTube channel thumbnails without replacing channel metrics.
+
+    This deliberately patches only ``metadata.thumbnails``.  A profile-image
+    refresh must not reset historical views, subscribers, category, or the
+    separate crawl state collected by the ingestion pipeline.
+    """
+    if not thumbnail_rows:
+        return
+    if not db_pool:
+        open_db_connection()
+
+    prepared_rows = [
+        {
+            "channel_id": row["channel_id"],
+            "thumbnails": json.dumps(row["thumbnails"], ensure_ascii=False),
+        }
+        for row in thumbnail_rows
+        if row.get("channel_id") and isinstance(row.get("thumbnails"), dict)
+    ]
+    if not prepared_rows:
+        return
+
+    conn = db_pool.getconn()
+    cursor = None
+    try:
+        cursor = conn.cursor()
+        execute_batch(cursor, """
+            UPDATE youtube_channels
+            SET metadata = jsonb_set(
+                    COALESCE(metadata, '{}'::jsonb),
+                    '{thumbnails}',
+                    %(thumbnails)s::jsonb,
+                    true
+                ),
+                updated_at = CURRENT_TIMESTAMP
+            WHERE channel_id = %(channel_id)s;
+        """, prepared_rows, page_size=50)
+        conn.commit()
+    except Exception:
+        if conn is not None and not conn.closed:
+            conn.rollback()
+        raise
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            db_pool.putconn(conn)
+
+
 def save_videos_to_postgres(videos_data: List[Dict]):
 
     """UPSERT dữ liệu cho bảng videos (Video dài)."""
