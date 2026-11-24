@@ -712,6 +712,16 @@ venv\Scripts\python.exe manage.py provision_dashboard_user --username analyst_01
 Remove-Item Env:DASHBOARD_USER_PASSWORD
 ```
 
+Khi triển khai Render lần đầu, có thể tạo ba tài khoản khởi tạo mà không đưa mật
+khẩu vào Git. Thêm các biến bí mật sau trong Render Environment rồi chạy một
+Manual Deploy: `DASHBOARD_ADMIN_USERNAME`, `DASHBOARD_ADMIN_PASSWORD`,
+`DASHBOARD_ANALYST_USERNAME`, `DASHBOARD_ANALYST_PASSWORD`,
+`DASHBOARD_VIEWER_USERNAME`, `DASHBOARD_VIEWER_PASSWORD`. Build sẽ tạo (hoặc
+cập nhật role của) các user tương ứng; user đã tồn tại không bị đổi mật khẩu.
+Sau lần khởi tạo, quản trị viên đăng nhập `/admin/` để tạo thêm user/gán group
+và nên xóa các biến `*_PASSWORD` khỏi Render Environment để không giữ mật khẩu
+khởi tạo dài hạn.
+
 Dashboard tự ẩn các Channel chưa có Video/Short khỏi bảng để tránh loãng, nhưng
 không xóa chúng khỏi PostgreSQL. Ô tìm kiếm Channel hỗ trợ tên/Channel ID; ô ở
 danh sách Video hoặc Short hỗ trợ tiêu đề/Video ID. Kết quả tìm kiếm vẫn giữ
