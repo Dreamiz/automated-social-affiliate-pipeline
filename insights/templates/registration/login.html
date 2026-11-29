@@ -12,11 +12,35 @@
       <label for="id_username">Tên đăng nhập</label>
       <input id="id_username" name="username" type="text" autocomplete="username" required autofocus>
       <label for="id_password">Mật khẩu</label>
-      <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+      <div class="password-control">
+        <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+        <button class="password-toggle" type="button" data-password-toggle aria-controls="id_password" aria-pressed="false" aria-label="Hiện mật khẩu" title="Hiện mật khẩu">
+          <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Zm9.5 3.2A3.2 3.2 0 1 0 12 8.8a3.2 3.2 0 0 0 0 6.4Z"/></svg>
+          <span class="screen-reader-text">Hiện mật khẩu</span>
+        </button>
+      </div>
       {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
       <button class="admin-button" type="submit">Đăng nhập</button>
     </form>
     <p class="auth-help">Cần tài khoản? Liên hệ quản trị viên để được tạo và gán quyền trong Django Admin.</p>
   </div>
 </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (() => {
+    document.querySelectorAll('[data-password-toggle]').forEach((toggle) => {
+      const input = document.getElementById(toggle.getAttribute('aria-controls'));
+      if (!input) return;
+      toggle.addEventListener('click', () => {
+        const reveal = input.type === 'password';
+        input.type = reveal ? 'text' : 'password';
+        toggle.setAttribute('aria-pressed', String(reveal));
+        toggle.setAttribute('aria-label', reveal ? 'Che mật khẩu' : 'Hiện mật khẩu');
+        toggle.title = toggle.getAttribute('aria-label');
+      });
+    });
+  })();
+</script>
 {% endblock %}

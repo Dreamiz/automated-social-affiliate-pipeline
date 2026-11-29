@@ -3,7 +3,8 @@
 The sequence is deliberately fixed:
 
     stored VN channels -> Video/Short metadata -> comments -> NLP cascade
-    -> purchase intent -> content-based affiliate recommendations
+    -> optional AccessTrade catalog sync -> purchase intent -> Content RAG retrieval
+    -> affiliate recommendations
 
 ``channel_discovery.py`` is intentionally absent.  Run it manually or through
 the separate Airflow DAG when the channel ledger needs to be expanded.
@@ -23,7 +24,7 @@ from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent
 OUTPUT_PATH = PROJECT_DIR / "outputs" / "product_pipeline_run.json"
-STAGE_ORDER = ("metadata", "comments", "nlp", "intent")
+STAGE_ORDER = ("metadata", "comments", "nlp", "catalog", "intent")
 
 # The pipeline is often started by Windows Task Scheduler or a redirected
 # PowerShell session that defaults to cp1252.  Operational Vietnamese output
@@ -41,6 +42,19 @@ def _command_for(stage: str) -> list[str]:
         return [sys.executable, "run_comments_by_channel.py"]
     if stage == "nlp":
         return [sys.executable, "run_test_pipeline.py"]
+    if stage == "catalog":
+        command = [sys.executable, "manage.py", "sync_accesstrade_catalog"]
+        for option, environment_name in (
+            ("--merchant", "ACCESSTRADE_MERCHANT"),
+            ("--date-from", "ACCESSTRADE_DATE_FROM"),
+            ("--date-to", "ACCESSTRADE_DATE_TO"),
+            ("--update-from", "ACCESSTRADE_UPDATE_FROM"),
+            ("--update-to", "ACCESSTRADE_UPDATE_TO"),
+        ):
+            value = os.getenv(environment_name, "").strip()
+            if value:
+                command.extend((option, value))
+        return command
     if stage == "intent":
         return [sys.executable, "manage.py", "process_purchase_intent"]
     raise ValueError(f"Unknown stage: {stage}")
@@ -48,7 +62,7 @@ def _command_for(stage: str) -> list[str]:
 
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Chạy luồng Video/Short -> comment -> NLP -> intent/affiliate."
+        description="Chạy luồng Video/Short -> comment -> NLP -> intent/RAG/affiliate."
     )
     parser.add_argument(
         "--stages",
@@ -62,12 +76,23 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help="Chỉ in các lệnh; không cào dữ liệu, không chạy model.",
     )
+    parser.add_argument(
+        "--sync-accesstrade-catalog",
+        action="store_true",
+        help="Chạy AccessTrade catalog sync trước intent/RAG; cần ACCESSTRADE_ACCESS_KEY.",
+    )
     return parser.parse_args()
+
+
+def _env_enabled(name: str) -> bool:
+    return os.getenv(name, "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def main() -> None:
     args = _parse_args()
     selected = [stage for stage in STAGE_ORDER if stage in args.stages]
+    if not (args.sync_accesstrade_catalog or _env_enabled("ACCESSTRADE_CATALOG_SYNC_ENABLED")):
+        selected = [stage for stage in selected if stage != "catalog"]
     environment = os.environ.copy()
     # Both metadata and comments operate on the VN channel ledger by default.
     environment.setdefault("METADATA_CHANNEL_COUNTRY", environment.get("CHANNEL_COUNTRY", "VN"))
@@ -83,6 +108,7 @@ def main() -> None:
         "stages": [],
         "channel_discovery_included": False,
         "country_scope": environment["CHANNEL_COUNTRY"],
+        "accesstrade_catalog_sync_included": "catalog" in selected,
         "status": "RUNNING",
     }
     print("=" * 68)

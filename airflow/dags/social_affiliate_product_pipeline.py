@@ -1,4 +1,4 @@
-"""Operational data path: metadata -> comments -> NLP -> intent -> affiliate.
+"""Operational data path: metadata -> comments -> NLP -> catalog -> intent -> affiliate.
 
 Channel discovery intentionally does not appear in this DAG. It is a
 quota-expensive, separately triggered task in ``channel_discovery_manual``.
@@ -63,6 +63,22 @@ with DAG(
         execution_timeout=timedelta(hours=12),
     )
 
+    sync_accesstrade_catalog = BashOperator(
+        task_id="sync_accesstrade_catalog",
+        bash_command=(
+            'if [ "${ACCESSTRADE_CATALOG_SYNC_ENABLED:-0}" != "1" ]; then '
+            'echo "AccessTrade catalog sync disabled; using current verified catalog."; exit 0; fi; '
+            f"cd {PROJECT_ROOT} && python manage.py sync_accesstrade_catalog "
+            '--merchant "${ACCESSTRADE_MERCHANT:-}" '
+            '--date-from "${ACCESSTRADE_DATE_FROM:-}" '
+            '--date-to "${ACCESSTRADE_DATE_TO:-}" '
+            '--update-from "${ACCESSTRADE_UPDATE_FROM:-}" '
+            '--update-to "${ACCESSTRADE_UPDATE_TO:-}"'
+        ),
+        env=COMMON_ENV,
+        append_env=True,
+    )
+
     build_intent_and_recommendations = BashOperator(
         task_id="build_purchase_intent_and_affiliate_recommendations",
         bash_command=f"cd {PROJECT_ROOT} && python manage.py process_purchase_intent",
@@ -70,4 +86,4 @@ with DAG(
         append_env=True,
     )
 
-    ingest_metadata >> ingest_comments >> run_gpu_nlp >> build_intent_and_recommendations
+    ingest_metadata >> ingest_comments >> run_gpu_nlp >> sync_accesstrade_catalog >> build_intent_and_recommendations

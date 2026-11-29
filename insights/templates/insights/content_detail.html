@@ -50,16 +50,16 @@
 
 <section class="two-column content-lower-grid">
   <article class="panel recommendation-panel">
-    <p class="eyebrow">CONTENT-BASED MATCHING</p>
+    <p class="eyebrow">RAG CATALOG RETRIEVAL</p>
     <h2>Gợi ý sản phẩm phù hợp</h2>
-    <p class="muted">Đây là khớp nội dung/intent giải thích được, không gắn nhãn SVM hoặc KNN khi chúng chưa được triển khai trong đồ án.</p>
+    <p class="muted">RAG truy xuất sản phẩm từ catalog theo title, description và category; purchase intent quyết định có nên ưu tiên gắn link hay không.</p>
     {% if recommendations %}
       <div class="recommendation-stack">
       {% for recommendation in recommendations %}
         <article class="recommendation-row">
           <div><strong>{{ recommendation.product.name }}</strong><small>{{ recommendation.product.category }} · score {{ recommendation.relevance_score }}</small></div>
           <div>
-            {% if recommendation.source == 'purchase_intent' %}<span class="pill eligible">{{ recommendation.recommendation_count }} intent</span>{% else %}<span class="pill content-match">Khớp nội dung</span>{% endif %}
+            {% if recommendation.source == 'rag_purchase_intent' %}<span class="pill eligible">RAG + {{ recommendation.recommendation_count }} intent</span>{% elif recommendation.source == 'purchase_intent' %}<span class="pill eligible">{{ recommendation.recommendation_count }} intent</span>{% elif recommendation.source == 'content_rag' %}<span class="pill content-match">RAG khớp nội dung</span>{% else %}<span class="pill content-match">Khớp nội dung</span>{% endif %}
             {% if recommendation.matched_terms %}<small>{{ recommendation.matched_terms|join:", " }}</small>{% endif %}
           </div>
         </article>

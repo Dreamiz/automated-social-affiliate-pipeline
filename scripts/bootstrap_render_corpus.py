@@ -59,13 +59,13 @@ TABLE_PLANS = (
     TablePlan(
         name="videos",
         columns=(
-            "video_id", "channel_id", "title", "category", "duration",
-            "view_count", "like_count", "published_at", "created_at",
+            "video_id", "channel_id", "title", "description", "category", "duration",
+            "view_count", "like_count", "published_at", "created_at", "updated_at",
         ),
         primary_key="video_id",
         source_query="""
-            SELECT v.video_id, v.channel_id, v.title, v.category, v.duration,
-                   v.view_count, v.like_count, v.published_at, v.created_at
+            SELECT v.video_id, v.channel_id, v.title, v.description, v.category, v.duration,
+                   v.view_count, v.like_count, v.published_at, v.created_at, v.updated_at
             FROM videos AS v
             JOIN youtube_channels AS c ON c.channel_id = v.channel_id
             WHERE UPPER(COALESCE(c.country, '')) = UPPER(%s)
@@ -75,13 +75,13 @@ TABLE_PLANS = (
     TablePlan(
         name="youtube_shorts",
         columns=(
-            "video_id", "channel_id", "title", "category", "duration",
-            "view_count", "like_count", "published_at", "created_at",
+            "video_id", "channel_id", "title", "description", "category", "duration",
+            "view_count", "like_count", "published_at", "created_at", "updated_at",
         ),
         primary_key="video_id",
         source_query="""
-            SELECT s.video_id, s.channel_id, s.title, s.category, s.duration,
-                   s.view_count, s.like_count, s.published_at, s.created_at
+            SELECT s.video_id, s.channel_id, s.title, s.description, s.category, s.duration,
+                   s.view_count, s.like_count, s.published_at, s.created_at, s.updated_at
             FROM youtube_shorts AS s
             JOIN youtube_channels AS c ON c.channel_id = s.channel_id
             WHERE UPPER(COALESCE(c.country, '')) = UPPER(%s)
@@ -158,6 +158,22 @@ def _target_relation_exists(connection, table_name: str) -> bool:
     with connection.cursor() as cursor:
         cursor.execute("SELECT to_regclass(%s)", (f"public.{table_name}",))
         return cursor.fetchone()[0] is not None
+
+
+def _ensure_content_document_columns(connection) -> None:
+    """Keep corpus transfer compatible with databases created before Content RAG."""
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            ALTER TABLE videos
+                ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
+            ALTER TABLE videos
+                ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
+            ALTER TABLE youtube_shorts
+                ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
+            ALTER TABLE youtube_shorts
+                ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
+        """)
+    connection.commit()
 
 
 def _prepare_rows(
@@ -245,6 +261,8 @@ def main() -> None:
     source = _source_connection()
     target = _target_connection()
     try:
+        _ensure_content_document_columns(source)
+        _ensure_content_document_columns(target)
         print(
             f"Bootstrap corpus | country={country} | dry_run={args.dry_run} | "
             f"batch_size={args.batch_size}"

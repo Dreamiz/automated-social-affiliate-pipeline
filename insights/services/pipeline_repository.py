@@ -26,12 +26,14 @@ class SourceSentimentRow:
     comment_id: str
     video_id: str
     channel_id: str
+    source_type: str
     text: str
     final_sentiment: str
     sarcasm: bool
     mixed_sentiment: bool
     content_title: str
     content_category: str
+    content_description: str
 
 
 def _rows_as_dicts(cursor: Any) -> list[dict[str, Any]]:
@@ -663,14 +665,30 @@ def fetch_sentiment_rows(run_id: str, limit: int | None = None) -> list[SourceSe
             result.comment_id,
             COALESCE(result.video_id, '') AS video_id,
             COALESCE(result.channel_id, '') AS channel_id,
+            COALESCE(comment.source_type, '') AS source_type,
             comment.text,
             result.final_sentiment,
             COALESCE(result.sarcasm, FALSE) AS sarcasm,
             COALESCE(result.mixed_sentiment, FALSE) AS mixed_sentiment,
-            COALESCE(result.result_payload ->> 'video_title', '') AS content_title,
-            COALESCE(result.result_payload ->> 'category', '') AS content_category
+            COALESCE(
+                NULLIF(result.result_payload ->> 'video_title', ''),
+                video.title,
+                short.title,
+                ''
+            ) AS content_title,
+            COALESCE(
+                NULLIF(result.result_payload ->> 'category', ''),
+                video.category,
+                short.category,
+                ''
+            ) AS content_category,
+            COALESCE(video.description, short.description, '') AS content_description
         FROM sentiment_comment_results AS result
         INNER JOIN youtube_comments AS comment ON comment.comment_id = result.comment_id
+        LEFT JOIN videos AS video
+            ON comment.source_type = 'video' AND video.video_id = result.video_id
+        LEFT JOIN youtube_shorts AS short
+            ON comment.source_type = 'short' AND short.video_id = result.video_id
         WHERE result.run_id = %s
         ORDER BY result.comment_id
     """
@@ -691,12 +709,14 @@ def fetch_sentiment_rows(run_id: str, limit: int | None = None) -> list[SourceSe
             comment_id=str(row["comment_id"]),
             video_id=str(row["video_id"] or ""),
             channel_id=str(row["channel_id"] or ""),
+            source_type=str(row["source_type"] or ""),
             text=str(row["text"] or ""),
             final_sentiment=str(row["final_sentiment"] or ""),
             sarcasm=bool(row["sarcasm"]),
             mixed_sentiment=bool(row["mixed_sentiment"]),
             content_title=str(row["content_title"] or ""),
             content_category=str(row["content_category"] or ""),
+            content_description=str(row["content_description"] or ""),
         )
         for row in rows
     ]

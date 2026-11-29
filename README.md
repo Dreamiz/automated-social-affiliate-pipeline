@@ -3,6 +3,16 @@
 Hệ thống dữ liệu YouTube và phân tích phản hồi tiếng Việt phục vụ purchase
 intent, gợi ý affiliate theo nội dung và dashboard Django.
 
+## Tài liệu dự án
+
+- [PROGRESS.md](PROGRESS.md): tiến độ đã kiểm chứng, metric hiện có, giới hạn
+  hiện tại và thứ tự công việc còn lại.
+- [ARCHITECTURE.md](ARCHITECTURE.md): kiến trúc dữ liệu, NLP cascade,
+  intent/affiliate, deployment và Airflow.
+
+Hai tài liệu này bổ sung cho README: README là hướng dẫn thao tác; PROGRESS và
+ARCHITECTURE là nguồn tham chiếu cho trạng thái và thiết kế hệ thống.
+
 ## Kiến trúc vận hành đã chốt
 
 Luồng **sản phẩm** không tìm kênh mới. Nó bắt đầu từ danh sách kênh đã được
@@ -19,7 +29,8 @@ Kênh VN đã có trong PostgreSQL
   → Qwen3-4B QLoRA review bắt buộc các câu khó
   → versioned NLP run trong PostgreSQL
   → purchase-intent scoring
-  → content-based affiliate recommendation
+  → Content Profile + RAG catalog retrieval
+  → affiliate recommendation có provenance
   → Django dashboard / API
 ```
 
@@ -80,6 +91,17 @@ CHANNELS_PER_RUN=10
 COMMENT_CHANNEL_WORKERS=5
 COMMENTS_PER_VIDEO=100
 MAX_COMMENTS_PER_CHANNEL=1000
+
+# AccessTrade Publisher API (tùy chọn; dùng để nạp catalog affiliate thật).
+# Lấy key từ Publisher Profile, chỉ đặt trong .env/Render secret/Airflow secret.
+ACCESSTRADE_CATALOG_SYNC_ENABLED=0
+ACCESSTRADE_ACCESS_KEY=your_accesstrade_access_key
+ACCESSTRADE_DATAFEEDS_PATH=/v1/datafeeds
+ACCESSTRADE_MERCHANT=
+ACCESSTRADE_DATE_FROM=
+ACCESSTRADE_DATE_TO=
+ACCESSTRADE_UPDATE_FROM=
+ACCESSTRADE_UPDATE_TO=
 # Tổng quota product/ngày, chia 50/50 một cách bền vững qua PostgreSQL.
 YOUTUBE_DAILY_QUOTA_UNITS=10000
 YOUTUBE_METADATA_QUOTA_SHARE=0.50
@@ -222,12 +244,35 @@ python run_test_pipeline.py
 ### Luồng 3 — Purchase intent và affiliate recommendation
 
 ```powershell
-python manage.py seed_affiliate_catalog --file data/affiliate_products.sample.json
+# Catalog demo (không có link affiliate thật), chỉ dùng khi chưa có AccessTrade.
+python manage.py seed_affiliate_catalog --catalog data/affiliate_products.sample.json
+
+# Đồng bộ Datafeeds từ AccessTrade vào AffiliateProduct (100 product/trang mặc định).
+# Cần ACCESSTRADE_ACCESS_KEY trong .env; --dry-run gọi API nhưng không ghi DB.
+python manage.py sync_accesstrade_catalog --dry-run
+python manage.py sync_accesstrade_catalog --merchant <merchant_tu_access_trade> --max-pages 1
+# Danh sách nổi bật ngắn, chỉ khi muốn dùng endpoint top_products:
+python manage.py sync_accesstrade_catalog --source top-products --merchant <merchant_tu_access_trade>
+
+# Từ catalog hiện hành, tính intent + Content RAG + affiliate recommendation.
 python manage.py process_purchase_intent
 ```
 
-Catalog mẫu không chứa URL affiliate giả. Trước khi public, cập nhật product và
-affiliate URL thật do chủ đồ án/đối tác xác thực trong Django Admin.
+`sync_accesstrade_catalog` mặc định dùng API Publisher chính thức `datafeeds`
+(phân trang, tối đa 200 sản phẩm/trang); có thể chuyển sang `top_products` cho
+danh sách nổi bật ngắn. Lệnh ghi
+`product_id`, merchant, giá/giá khuyến mại, ảnh, product URL, affiliate URL và
+payload nguồn vào `AffiliateProduct`. Nó **không** sinh link, không xóa hoặc
+vô hiệu hóa product không xuất hiện trong một response, và không ghi đè record
+catalog thủ công nếu trùng `external_id`. Khi chạy lệnh trên có catalog mới,
+chạy `process_purchase_intent` (hoặc `refresh_content_rag`) để build lại RAG
+retrieval cho NLP run hiện hành.
+
+Lấy Access Key từ Publisher Profile của AccessTrade, đặt riêng trong `.env` hoặc
+secret manager; không dán key vào README, terminal history, Git hay dashboard.
+API này dùng `Authorization: Token <access_key>`. Xem tài liệu chính thức của
+[xác thực Publisher](https://developers.accesstrade.vn/api-accesstrade-tai-lieu-tich-hop/authentication)
+và [top products](https://developers.accesstrade.vn/api-publisher-vietnamese/top-cac-san-pham-ban-chay-nhat).
 
 ### Chạy một lệnh cho luồng sản phẩm (không bao gồm discovery)
 
@@ -239,6 +284,11 @@ Lệnh này thực thi tuần tự `video_short_ingestion.py` →
 `run_comments_by_channel.py` → `run_test_pipeline.py` →
 `manage.py process_purchase_intent`. Dùng `--dry-run` để in lệnh kiểm tra mà
 không cào dữ liệu hoặc nạp model.
+
+Nếu muốn đồng bộ AccessTrade ngay trước intent/RAG trong lượt đó, cấu hình key
+rồi thêm `--sync-accesstrade-catalog` (hoặc đặt
+`ACCESSTRADE_CATALOG_SYNC_ENABLED=1`). Khi không bật, runner tiếp tục dùng
+catalog đang có và không gọi API ngoài.
 
 Kiểm tra số lượng bình luận:
 
@@ -655,13 +705,22 @@ docker compose --profile orchestration down
 
 Sau khi có một `sentiment_analysis_runs.status = COMPLETED`, lệnh
 `process_purchase_intent` tạo bảng audit `PurchaseIntentAssessment` và chỉ gợi
-ý product khi tín hiệu mua rõ, không có cờ sarcasm/mixed cần review. Matching là
-content-based, có `matched_terms`/score giải thích được; link affiliate luôn do
-catalog thật trong Django Admin quản lý, không bao giờ do model tự bịa.
+ý product khi tín hiệu mua rõ, không có cờ sarcasm/mixed cần review. Trong cùng
+lượt chạy, hệ thống tạo Content Profile cho Video/Short từ title, description
+và category, rồi RAG truy xuất các product có bằng chứng khớp trong catalog.
+`matched_terms` và field nguồn được lưu để giải thích; link affiliate luôn do
+catalog thật trong Django Admin quản lý hoặc AccessTrade Publisher API đồng bộ
+có provenance, không bao giờ do model tự bịa.
 
 ```powershell
 python manage.py migrate
 python manage.py bootstrap_operational_schema
+# Optional: đồng bộ AccessTrade trước, sau đó chạy intent + Content RAG + affiliate decision.
+python manage.py sync_accesstrade_catalog --merchant <merchant_tu_access_trade>
+# Lệnh này chạy intent + Content RAG + affiliate decision cho NLP run COMPLETED mới nhất.
+python manage.py process_purchase_intent
+# Chỉ refresh Content Profile/RAG retrieval của một run, không tính lại intent.
+python manage.py refresh_content_rag --run-id <RUN_ID>
 python manage.py runserver
 ```
 
@@ -786,7 +845,9 @@ chính thức: [Django trên Render](https://render.com/docs/deploy-django) và
 | `quota_budget.py` | Sổ quota PostgreSQL chia 50/50 metadata/comment; discovery cần budget riêng. |
 | `scripts/bootstrap_render_corpus.py` | Upsert corpus theo `snippet.country` từ local Postgres lên database Render, không crawl lại. |
 | `scripts/sync_render_channel_thumbnails.py` | Đồng bộ riêng avatar Channel từ local PostgreSQL lên Render, không copy lại toàn bộ corpus. |
-| `run_product_pipeline.py` | Entry point chuẩn: metadata → comment → NLP → intent; không discovery. |
+| `run_product_pipeline.py` | Entry point chuẩn: metadata → comment → NLP → (AccessTrade catalog khi bật) → intent/RAG/affiliate; không discovery. |
+| `insights/services/accesstrade.py` | Client API Publisher AccessTrade `datafeeds` phân trang và `top_products`, Token auth, retry và chuẩn hóa dữ liệu có provenance. |
+| `manage.py sync_accesstrade_catalog` | Upsert catalog AccessTrade an toàn; không xóa/disable item vắng mặt hoặc ghi đè catalog thủ công. |
 | `db_handler.py` | PostgreSQL connection pool, schema và persist output NLP; hỗ trợ `DATABASE_URL`. |
 | `sql/001_operational_schema.sql` | Bootstrap schema cho PostgreSQL local Docker/Render. |
 | `channel_country_backfill.py` | Bổ sung `snippet.country`. |
@@ -794,6 +855,8 @@ chính thức: [Django trên Render](https://render.com/docs/deploy-django) và
 | `run_test_pipeline.py` | Pipeline NLP chính, lưu run versioned/audit vào PostgreSQL. |
 | `insights/services/purchase_intent.py` | Rule giải thích được cho `READY_TO_BUY`/`CONSIDERING`/`RESEARCHING`/`NO_INTENT`. |
 | `insights/services/recommendations.py` | Content-based matching có matched terms, không dùng black-box/fake link. |
+| `insights/services/content_rag.py` | Xây Content Profile và truy xuất catalog có bằng chứng title/description/category/transcript nếu có. |
+| `insights/management/commands/refresh_content_rag.py` | Refresh độc lập Content Profile và RAG retrieval cho một NLP run đã hoàn tất. |
 | `insights/access.py` | Chính sách role cho dashboard: superuser, Dashboard Viewer và Dashboard Analyst. |
 | `insights/management/commands/bootstrap_dashboard_roles.py` | Tạo group dashboard có thể chạy lặp lại an toàn. |
 | `insights/management/commands/provision_dashboard_user.py` | Tạo/cập nhật user bằng password chỉ có trong biến môi trường của phiên chạy. |
@@ -888,11 +951,15 @@ python evaluate_qwen4b.py --max-test 10
   phiên bản pipeline/rule/model manifest, cấu hình, thời gian và run report.
 - `sentiment_comment_results`: kết quả sentiment theo `(run_id, comment_id)`,
   nhãn của các tầng model, rule flag và payload audit đầy đủ.
-- `insights_affiliateproduct`: catalog product/affiliate URL do chủ đồ án quản lý.
+- `insights_affiliateproduct`: catalog product/affiliate URL do chủ đồ án quản lý hoặc AccessTrade đồng bộ; có merchant, giá và payload nguồn để audit.
+- `insights_contentragprofile`: Content Profile versioned của từng Video/Short;
+  title, description/category và transcript nếu đã nạp thực tế.
+- `insights_contentragrecommendation`: product được RAG truy xuất với score,
+  matched terms và field bằng chứng.
 - `insights_purchaseintentassessment`: score/nhãn/evidence purchase intent của
   mỗi result NLP.
-- `insights_affiliaterecommendation`: gợi ý content-based có rank, score và
-  rationale truy vết được.
+- `insights_affiliaterecommendation`: gợi ý kết hợp intent + RAG có rank, score
+  và rationale truy vết được.
 
 ## 7. Xử lý lỗi thường gặp
 

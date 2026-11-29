@@ -1,0 +1,121 @@
+"""Persistence boundary for retrieval-grounded content recommendations."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Iterable
+
+from django.db import transaction
+
+from insights.models import AffiliateProduct, ContentRagProfile, ContentRagRecommendation
+from insights.services.content_rag import (
+    CONTENT_RAG_VERSION,
+    ContentDocument,
+    RagRetrieval,
+    build_profile,
+    retrieve_catalog_products,
+)
+
+
+@dataclass(frozen=True)
+class RagRefreshReport:
+    profiles: int
+    retrievals: int
+    skipped: int
+
+    def as_dict(self) -> dict[str, int]:
+        return {
+            "rag_profiles": self.profiles,
+            "rag_retrievals": self.retrievals,
+            "rag_skipped": self.skipped,
+        }
+
+
+def _source_key(source_type: str, content_id: str) -> tuple[str, str]:
+    return source_type, content_id
+
+
+def documents_from_sentiment_rows(rows: Iterable[object]) -> list[ContentDocument]:
+    """Deduplicate comment rows into one RAG document per content item."""
+    documents: dict[tuple[str, str], ContentDocument] = {}
+    for row in rows:
+        source_type = str(getattr(row, "source_type", "") or "")
+        content_id = str(getattr(row, "video_id", "") or "")
+        if source_type not in {"video", "short"} or not content_id:
+            continue
+        key = _source_key(source_type, content_id)
+        documents.setdefault(key, ContentDocument(
+            content_id=content_id,
+            source_type=source_type,
+            channel_id=str(getattr(row, "channel_id", "") or ""),
+            title=str(getattr(row, "content_title", "") or ""),
+            category=str(getattr(row, "content_category", "") or ""),
+            description=str(getattr(row, "content_description", "") or ""),
+        ))
+    return list(documents.values())
+
+
+def refresh_content_rag(
+    *,
+    rows: Iterable[object],
+    products: Iterable[AffiliateProduct],
+    top_k: int = 5,
+    persist: bool = True,
+) -> tuple[dict[tuple[str, str], list[RagRetrieval]], RagRefreshReport]:
+    """Build profiles and retrieve only products grounded in catalog overlap."""
+    rows = list(rows)
+    products = list(products)
+    documents = documents_from_sentiment_rows(rows)
+    matches_by_content: dict[tuple[str, str], list[RagRetrieval]] = {}
+    profile_count = 0
+    retrieval_count = 0
+    skipped = 0
+
+    for document in documents:
+        profile_payload = build_profile(document)
+        matches = retrieve_catalog_products(document, products, limit=top_k)
+        key = _source_key(document.source_type, document.content_id)
+        matches_by_content[key] = matches
+        if not persist:
+            profile_count += 1
+            retrieval_count += len(matches)
+            continue
+
+        with transaction.atomic():
+            profile, _ = ContentRagProfile.objects.update_or_create(
+                source_type=document.source_type,
+                content_id=document.content_id,
+                defaults={
+                    "channel_id": document.channel_id,
+                    "content_title": document.title[:500],
+                    "content_category": document.category[:120],
+                    "content_description": document.description,
+                    # No transcript API is wired yet.  The explicit empty field
+                    # keeps this source auditable instead of pretending it exists.
+                    "transcript_text": document.transcript,
+                    "source_fingerprint": document.fingerprint(),
+                    "profile": profile_payload,
+                    "retrieval_version": CONTENT_RAG_VERSION,
+                },
+            )
+            profile.retrievals.all().delete()
+            ContentRagRecommendation.objects.bulk_create([
+                ContentRagRecommendation(
+                    profile=profile,
+                    product=match.product,
+                    rank=rank,
+                    relevance_score=Decimal(str(match.relevance_score)),
+                    evidence=match.evidence(),
+                )
+                for rank, match in enumerate(matches, start=1)
+            ])
+        profile_count += 1
+        retrieval_count += len(matches)
+
+    skipped = max(0, len(rows) - len(documents))
+    return matches_by_content, RagRefreshReport(
+        profiles=profile_count,
+        retrievals=retrieval_count,
+        skipped=skipped,
+    )

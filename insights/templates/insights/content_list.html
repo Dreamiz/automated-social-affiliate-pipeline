@@ -24,7 +24,10 @@
   <form class="explorer-search" method="get" role="search" aria-label="Tìm kiếm {{ content_page.source_name|lower }}">
     {% if run_id %}<input type="hidden" name="run_id" value="{{ run_id }}">{% endif %}
     <label for="content-search">Tìm {{ content_page.source_name|lower }}</label>
-    <input id="content-search" name="q" type="search" value="{{ search_query }}" placeholder="Tiêu đề hoặc Video ID" maxlength="100">
+    <span class="search-input-wrap">
+      <svg class="search-input-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="m20 20-4.4-4.4m1.4-5.1a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z"/></svg>
+      <input id="content-search" name="q" type="search" value="{{ search_query }}" placeholder="Tiêu đề hoặc Video ID" maxlength="100">
+    </span>
     <button class="search-button" type="submit">Tìm kiếm</button>
     {% if search_query %}<a class="outline-button" href="{% url 'channel_content' channel.channel_id source_type %}{% if run_id %}?run_id={{ run_id|urlencode }}{% endif %}">Xóa lọc</a>{% endif %}
   </form>

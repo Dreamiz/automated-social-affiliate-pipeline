@@ -40,7 +40,7 @@
     <div>
       <p class="eyebrow">AFFILIATE FIT</p>
       <h2>Gợi ý sản phẩm cho kênh</h2>
-      <p class="muted">Gợi ý ưu tiên purchase intent đã lưu. Nếu chưa có intent, hệ thống chỉ hiển thị khớp nội dung rõ ràng từ catalog và không coi đó là tín hiệu mua.</p>
+      <p class="muted">RAG truy xuất catalog theo Content Profile. Purchase intent chỉ quyết định mức ưu tiên gắn link, không thay thế độ phù hợp nội dung.</p>
     </div>
   </div>
   {% if recommendations %}
@@ -53,8 +53,12 @@
           <td>{{ recommendation.product.category }}</td>
           <td>{{ recommendation.relevance_score }}</td>
           <td>
-            {% if recommendation.source == 'purchase_intent' %}
+            {% if recommendation.source == 'rag_purchase_intent' %}
+              RAG + {{ recommendation.recommendation_count }} tín hiệu intent
+            {% elif recommendation.source == 'purchase_intent' %}
               {{ recommendation.recommendation_count }} tín hiệu intent
+            {% elif recommendation.source == 'content_rag' %}
+              RAG khớp nội dung, chưa xác nhận ý định mua
             {% else %}
               Khớp nội dung, chưa xác nhận ý định mua
             {% endif %}

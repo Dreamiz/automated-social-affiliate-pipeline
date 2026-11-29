@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from insights.access import DASHBOARD_VIEWER_GROUP, ensure_dashboard_roles
-from insights.models import PurchaseIntentAssessment
+from insights.models import AffiliateProduct, PurchaseIntentAssessment
 from insights.views import _assessment_dashboard_data
 
 
@@ -48,6 +48,17 @@ class DashboardViewTests(TestCase):
 
         assert response.status_code == 200
         assert "Phân tích phản hồi" in response.content.decode()
+
+    def test_login_keeps_password_hidden_but_offers_an_accessible_toggle_and_theme(self):
+        self.client.logout()
+
+        response = self.client.get(reverse("login"))
+
+        assert response.status_code == 200
+        body = response.content.decode()
+        assert 'type="password"' in body
+        assert "data-password-toggle" in body
+        assert "theme-toggle" in body
 
     def test_health_and_summary_expose_machine_readable_status(self):
         health = self.client.get(reverse("health"))
@@ -111,6 +122,7 @@ class DashboardViewTests(TestCase):
         assert "Intent / affiliate" in body
         assert 'name="q"' in body
         assert "data-live-search" in body
+        assert "search-input-icon" in body
         assert "YOUTUBE → NLP → AFFILIATE" not in body
         assert "Copyright © HA THE QUAN" in body
         assert "Cập nhật catalog" not in body
@@ -132,6 +144,30 @@ class DashboardViewTests(TestCase):
         body = response.content.decode()
         assert "admin-theme.css" in body
         assert "Về dashboard" in body
+        assert "admin-theme-toggle" in body
+
+    def test_catalog_displays_access_trade_product_metadata_safely(self):
+        AffiliateProduct.objects.create(
+            external_id="accesstrade:test:headphones",
+            name="Tai nghe không dây",
+            category="Điện tử",
+            keywords="tai nghe, bluetooth",
+            catalog_source="accesstrade_datafeeds",
+            merchant="test-merchant",
+            price="500000.00",
+            discount_price="450000.00",
+            image_url="https://images.example.test/headphones.jpg",
+            affiliate_url="https://go.example.test/headphones",
+        )
+
+        response = self.client.get(reverse("catalog"))
+
+        assert response.status_code == 200
+        body = response.content.decode()
+        assert "Tai nghe không dây" in body
+        assert "https://images.example.test/headphones.jpg" in body
+        assert "450000 VND" in body
+        assert "accesstrade_datafeeds" in body
 
     def test_search_scope_limits_intent_and_recommendation_rows_to_matching_channels(self):
         PurchaseIntentAssessment.objects.create(

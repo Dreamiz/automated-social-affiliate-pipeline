@@ -19,25 +19,40 @@ CREATE TABLE IF NOT EXISTS videos (
     video_id TEXT PRIMARY KEY,
     channel_id TEXT REFERENCES youtube_channels(channel_id) ON DELETE CASCADE,
     title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
     category TEXT,
     duration INTEGER NOT NULL DEFAULT 0,
     view_count BIGINT NOT NULL DEFAULT 0,
     like_count BIGINT NOT NULL DEFAULT 0,
     published_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS youtube_shorts (
     video_id TEXT PRIMARY KEY,
     channel_id TEXT REFERENCES youtube_channels(channel_id) ON DELETE CASCADE,
     title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
     category TEXT,
     duration INTEGER NOT NULL DEFAULT 0,
     view_count BIGINT NOT NULL DEFAULT 0,
     like_count BIGINT NOT NULL DEFAULT 0,
     published_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Existing operational databases predate the content-description field.  Keep
+-- bootstrap idempotent so RAG can safely read a refreshed content document.
+ALTER TABLE videos
+    ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
+ALTER TABLE videos
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE youtube_shorts
+    ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
+ALTER TABLE youtube_shorts
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
 
 CREATE TABLE IF NOT EXISTS youtube_comments (
     comment_id TEXT PRIMARY KEY,

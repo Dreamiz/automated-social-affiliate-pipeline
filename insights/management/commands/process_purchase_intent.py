@@ -9,13 +9,14 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from insights.models import AffiliateProduct, AffiliateRecommendation, PurchaseIntentAssessment
+from insights.services.content_rag_pipeline import refresh_content_rag
 from insights.services.pipeline_repository import fetch_sentiment_rows, latest_completed_run_id
 from insights.services.purchase_intent import SCORER_VERSION, analyse_purchase_intent
 from insights.services.recommendations import rank_products
 
 
 class Command(BaseCommand):
-    help = "Tạo purchase intent và content-based affiliate recommendation từ một NLP run."
+    help = "Tạo purchase intent, RAG catalog retrieval và affiliate recommendation từ một NLP run."
 
     def add_arguments(self, parser):
         parser.add_argument("--run-id", default="", help="Mặc định dùng NLP run COMPLETED mới nhất.")
@@ -34,7 +35,20 @@ class Command(BaseCommand):
                 "Catalog đang trống. Intent vẫn được lưu, nhưng chưa có recommendation."
             ))
 
-        counters = {"processed": 0, "ready_to_buy": 0, "recommendations": 0, "review_required": 0}
+        rag_matches, rag_report = refresh_content_rag(
+            rows=rows,
+            products=products,
+            top_k=max(1, options["top_k"]),
+            persist=not options["dry_run"],
+        )
+        counters = {
+            "processed": 0,
+            "ready_to_buy": 0,
+            "recommendations": 0,
+            "review_required": 0,
+            "rag_used_for_affiliate": 0,
+            **rag_report.as_dict(),
+        }
         for source in rows:
             result = analyse_purchase_intent(
                 source.text,
@@ -45,16 +59,45 @@ class Command(BaseCommand):
             counters["processed"] += 1
             counters["ready_to_buy"] += int(result.label == "READY_TO_BUY")
             counters["review_required"] += int(result.requires_review)
-            recommendations = []
+            recommendations: list[tuple[object, float, dict[str, object]]] = []
             if result.affiliate_eligible:
-                recommendations = rank_products(
-                    text=source.text,
-                    content_title=source.content_title,
-                    content_category=source.content_category,
-                    intent_score=result.score,
-                    products=products,
-                    limit=max(1, options["top_k"]),
-                )
+                rag_retrievals = rag_matches.get((source.source_type, source.video_id), [])
+                if rag_retrievals:
+                    recommendations = [
+                        (
+                            item.product,
+                            item.relevance_score,
+                            {**item.evidence(), "source": "content_rag"},
+                        )
+                        for item in rag_retrievals
+                    ]
+                    counters["rag_used_for_affiliate"] += len(recommendations)
+                else:
+                    # A legacy/fresh database may not yet contain the raw
+                    # content document.  Preserve the former transparent
+                    # comment/title matcher rather than silently returning no
+                    # recommendation, and mark its provenance explicitly.
+                    recommendations = [
+                        (
+                            item.product,
+                            item.relevance_score,
+                            {
+                                "matched_terms": list(item.matched_terms),
+                                "source": "comment_content_fallback",
+                            },
+                        )
+                        for item in rank_products(
+                            text=source.text,
+                            content_title=" ".join((
+                                source.content_title,
+                                source.content_description,
+                            )),
+                            content_category=source.content_category,
+                            intent_score=result.score,
+                            products=products,
+                            limit=max(1, options["top_k"]),
+                        )
+                    ]
                 counters["recommendations"] += len(recommendations)
 
             if options["dry_run"]:
@@ -83,12 +126,12 @@ class Command(BaseCommand):
                 AffiliateRecommendation.objects.bulk_create([
                     AffiliateRecommendation(
                         assessment=assessment,
-                        product=item.product,
+                        product=product,
                         rank=index,
-                        relevance_score=Decimal(str(item.relevance_score)),
-                        rationale={"matched_terms": list(item.matched_terms)},
+                        relevance_score=Decimal(str(relevance_score)),
+                        rationale=evidence,
                     )
-                    for index, item in enumerate(recommendations, start=1)
+                    for index, (product, relevance_score, evidence) in enumerate(recommendations, start=1)
                 ])
 
         self.stdout.write(json.dumps({"run_id": run_id, **counters}, ensure_ascii=False))

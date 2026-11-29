@@ -18,6 +18,8 @@ def fetch_and_save_discovered_channels():
     os.environ["YOUTUBE_QUOTA_STAGE"] = "discovery"
     print("🚀 KHỞI ĐỘNG HỆ THỐNG ĐI SĂN KÊNH MỚI...")
     print(format_quota_snapshot(quota_snapshot("discovery")))
+    target_country = os.getenv("CHANNEL_COUNTRY", "VN").strip().upper()
+    print(f"🌍 Chỉ lưu kênh có snippet.country = {target_country}.")
 
     keys = [k for k in API_KEYS if k]
     if not keys:
@@ -46,6 +48,7 @@ def fetch_and_save_discovered_channels():
                 continue
 
             batch_channels_data = []
+            skipped_non_target_country = 0
 
             resp = rate_limited_request(
                 yt_client.channels().list(part="snippet,statistics", id=",".join(found_ids))
@@ -55,6 +58,14 @@ def fetch_and_save_discovered_channels():
                 cid = item.get("id")
                 snippet = item.get("snippet", {})
                 stats = item.get("statistics", {})
+
+                # Discovery must not pollute the channel ledger with channels
+                # outside the requested country.  Search results themselves
+                # do not guarantee snippet.country, so filter after channels.list.
+                country = str(snippet.get("country") or "").strip().upper()
+                if country != target_country:
+                    skipped_non_target_country += 1
+                    continue
 
                 video_count = int(stats.get("videoCount", 0) or 0)
                 if video_count == 0:
@@ -70,7 +81,7 @@ def fetch_and_save_discovered_channels():
                     "name": snippet.get("title"),
                     "description": snippet.get("description"),
                     "thumbnails": snippet.get("thumbnails"),
-                    "country": snippet.get("country"),
+                    "country": country,
                     "category": v_category,
                     "subscribers": int(stats.get("subscriberCount", 0) or 0),
                     "views": int(stats.get("viewCount", 0) or 0),
@@ -81,8 +92,17 @@ def fetch_and_save_discovered_channels():
 
             if batch_channels_data:
                 save_to_postgres(batch_channels_data)
-                print(f"  ✅ Đã lưu {len(batch_channels_data)} kênh sống từ keyword '{keyword}'.")
+                print(
+                    f"  ✅ Đã lưu {len(batch_channels_data)} kênh {target_country} "
+                    f"từ keyword '{keyword}' "
+                    f"(bỏ qua ngoài {target_country}: {skipped_non_target_country})."
+                )
                 keys_exhausted = 0
+            elif skipped_non_target_country:
+                print(
+                    f"  ℹ️ Không có kênh {target_country} từ keyword '{keyword}' "
+                    f"(bỏ qua ngoài {target_country}: {skipped_non_target_country})."
+                )
 
         except QuotaBudgetExhausted as error:
             print(f"🛑 Dừng discovery theo ngân sách đã cấu hình: {error}")

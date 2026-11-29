@@ -2,7 +2,7 @@ from django.db import models
 
 
 class AffiliateProduct(models.Model):
-    """A manually curated product catalog; affiliate URLs never come from model output."""
+    """A traceable catalog record; affiliate URLs never come from model output."""
 
     external_id = models.CharField(max_length=120, unique=True)
     name = models.CharField(max_length=255)
@@ -12,10 +12,16 @@ class AffiliateProduct(models.Model):
     keywords = models.TextField(
         help_text="Từ khóa, ngăn cách bằng dấu phẩy; dùng cho content-based matching."
     )
-    product_url = models.URLField(blank=True)
-    affiliate_url = models.URLField(blank=True)
-    image_url = models.URLField(blank=True)
+    product_url = models.URLField(blank=True, max_length=2000)
+    affiliate_url = models.URLField(blank=True, max_length=2000)
+    image_url = models.URLField(blank=True, max_length=2000)
     catalog_source = models.CharField(max_length=80, default="manual")
+    merchant = models.CharField(max_length=160, blank=True)
+    price = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    discount_price = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    currency = models.CharField(max_length=8, default="VND")
+    source_payload = models.JSONField(default=dict, blank=True)
+    source_synced_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -106,3 +112,73 @@ class AffiliateRecommendation(models.Model):
 
     def __str__(self) -> str:
         return f"#{self.rank} {self.product.name}"
+
+
+class ContentRagProfile(models.Model):
+    """A versioned, content-side RAG document for a Video or Short."""
+
+    class SourceType(models.TextChoices):
+        VIDEO = "video", "Video"
+        SHORT = "short", "Short"
+
+    source_type = models.CharField(max_length=8, choices=SourceType.choices)
+    content_id = models.CharField(max_length=160)
+    channel_id = models.CharField(max_length=160, db_index=True)
+    content_title = models.CharField(max_length=500)
+    content_category = models.CharField(max_length=120, blank=True)
+    content_description = models.TextField(blank=True)
+    transcript_text = models.TextField(blank=True)
+    source_fingerprint = models.CharField(max_length=64)
+    profile = models.JSONField(default=dict, blank=True)
+    retrieval_version = models.CharField(max_length=80, default="content-rag-catalog-v1")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("source_type", "content_id"),
+                name="unique_rag_profile_per_content",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=("channel_id", "source_type"),
+                name="insights_ra_channel_4ed3c3_idx",
+            ),
+        ]
+        ordering = ("source_type", "content_title")
+
+    def __str__(self) -> str:
+        return f"{self.source_type}:{self.content_id}"
+
+
+class ContentRagRecommendation(models.Model):
+    """A catalog record retrieved for an auditable content RAG profile."""
+
+    profile = models.ForeignKey(
+        ContentRagProfile,
+        on_delete=models.CASCADE,
+        related_name="retrievals",
+    )
+    product = models.ForeignKey(AffiliateProduct, on_delete=models.PROTECT)
+    rank = models.PositiveSmallIntegerField()
+    relevance_score = models.DecimalField(max_digits=5, decimal_places=4)
+    evidence = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("profile", "product"),
+                name="unique_rag_product_per_profile",
+            ),
+            models.UniqueConstraint(
+                fields=("profile", "rank"),
+                name="unique_rag_rank_per_profile",
+            ),
+        ]
+        ordering = ("rank", "-relevance_score")
+
+    def __str__(self) -> str:
+        return f"{self.profile} -> #{self.rank} {self.product.name}"

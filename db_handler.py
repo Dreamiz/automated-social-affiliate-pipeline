@@ -184,6 +184,37 @@ def _ensure_channel_country_column():
         if conn:
             db_pool.putconn(conn)
 
+
+def _ensure_content_document_columns():
+    """Add RAG input fields to existing Video/Short tables without data loss."""
+    if not db_pool:
+        return
+
+    conn = db_pool.getconn()
+    cursor = None
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            ALTER TABLE videos
+                ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
+            ALTER TABLE videos
+                ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
+            ALTER TABLE youtube_shorts
+                ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
+            ALTER TABLE youtube_shorts
+                ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
+        """)
+        conn.commit()
+    except Exception:
+        if conn is not None and not conn.closed:
+            conn.rollback()
+        raise
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            db_pool.putconn(conn)
+
 def open_db_connection():
 
     global db_pool
@@ -199,9 +230,11 @@ def open_db_connection():
             print("✅ [DB] Threaded Connection Pool đã được khởi tạo thành công.")
             _ensure_comments_table()
             _ensure_channel_country_column()
+            _ensure_content_document_columns()
             print("✅ [DB] Bảng youtube_comments đã được kiểm tra/tạo.")
             print("✅ [DB] Bảng sentiment_analysis_runs/result đã được kiểm tra/tạo.")
             print("✅ [DB] Cột youtube_channels.country đã được kiểm tra/tạo.")
+            print("✅ [DB] Content document cho Video/Short đã được kiểm tra/tạo.")
     except Exception as e:
         print(f"❌ Lỗi khởi tạo DB Pool: {e}")
         raise
@@ -630,18 +663,20 @@ def save_videos_to_postgres(videos_data: List[Dict]):
 
         upsert_video_query = """
         INSERT INTO videos (
-            video_id, channel_id, title, category, duration, view_count, like_count, published_at, created_at
+            video_id, channel_id, title, description, category, duration, view_count, like_count, published_at, created_at, updated_at
         ) VALUES (
-            %(video_id)s, %(channel_id)s, %(title)s, %(category)s, %(duration)s, %(view_count)s, %(like_count)s, %(published_at)s, CURRENT_TIMESTAMP
+            %(video_id)s, %(channel_id)s, %(title)s, %(description)s, %(category)s, %(duration)s, %(view_count)s, %(like_count)s, %(published_at)s, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         )
         ON CONFLICT (video_id)
         DO UPDATE SET
             title = EXCLUDED.title,
+            description = EXCLUDED.description,
             category = EXCLUDED.category,
             duration = EXCLUDED.duration,
             view_count = EXCLUDED.view_count,
             like_count = EXCLUDED.like_count,
-            published_at = EXCLUDED.published_at;
+            published_at = EXCLUDED.published_at,
+            updated_at = CURRENT_TIMESTAMP;
         """
 
         prepared_videos = []
@@ -650,6 +685,7 @@ def save_videos_to_postgres(videos_data: List[Dict]):
                 "video_id": vid.get("video_id"),
                 "channel_id": vid.get("channel_id"),
                 "title": vid.get("title") or "Untitled Video",
+                "description": vid.get("description") or "",
                 "category": vid.get("category") or "uncategorized",
                 "duration": vid.get("duration", 0) or 0,
                 "view_count": vid.get("view_count", 0) or 0,
@@ -687,18 +723,20 @@ def save_shorts_to_postgres(shorts_data: List[Dict]):
 
         upsert_short_query = """
         INSERT INTO youtube_shorts (
-            video_id, channel_id, title, category, duration, view_count, like_count, published_at, created_at
+            video_id, channel_id, title, description, category, duration, view_count, like_count, published_at, created_at, updated_at
         ) VALUES (
-            %(video_id)s, %(channel_id)s, %(title)s, %(category)s, %(duration)s, %(view_count)s, %(like_count)s, %(published_at)s, CURRENT_TIMESTAMP
+            %(video_id)s, %(channel_id)s, %(title)s, %(description)s, %(category)s, %(duration)s, %(view_count)s, %(like_count)s, %(published_at)s, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         )
         ON CONFLICT (video_id)
         DO UPDATE SET
             title = EXCLUDED.title,
+            description = EXCLUDED.description,
             category = EXCLUDED.category,
             duration = EXCLUDED.duration,
             view_count = EXCLUDED.view_count,
             like_count = EXCLUDED.like_count,
-            published_at = EXCLUDED.published_at;
+            published_at = EXCLUDED.published_at,
+            updated_at = CURRENT_TIMESTAMP;
         """
 
         prepared_shorts = []
@@ -707,6 +745,7 @@ def save_shorts_to_postgres(shorts_data: List[Dict]):
                 "video_id": vid.get("video_id"),
                 "channel_id": vid.get("channel_id"),
                 "title": vid.get("title") or "Untitled Short",
+                "description": vid.get("description") or "",
                 "category": vid.get("category") or "uncategorized",
                 "duration": vid.get("duration", 0) or 0,
                 "view_count": vid.get("view_count", 0) or 0,

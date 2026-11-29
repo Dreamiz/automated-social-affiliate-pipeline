@@ -169,15 +169,22 @@ def get_all_videos_from_channel(youtube_client, channel_id, crawl_status="NONE",
                 video_response = rate_limited_request(
                     youtube_client.videos().list(
                         id=",".join(batch_ids),
-                        part="statistics"
+                        # ``snippet.description`` is retained as a content
+                        # document for the downstream RAG retrieval stage.
+                        # Adding this part does not create another request.
+                        part="snippet,statistics"
                     )
                 )
 
-                stats_map = {v["id"]: v["statistics"] for v in video_response.get("items", [])}
+                metadata_map = {v["id"]: v for v in video_response.get("items", [])}
                 for v in video_list:
-                    if v["video_id"] in stats_map:
-                        v["view_count"] = int(stats_map[v["video_id"]].get("viewCount", 0))
-                        v["like_count"] = int(stats_map[v["video_id"]].get("likeCount", 0))
+                    metadata = metadata_map.get(v["video_id"])
+                    if metadata:
+                        stats = metadata.get("statistics", {})
+                        snippet = metadata.get("snippet", {})
+                        v["view_count"] = int(stats.get("viewCount", 0))
+                        v["like_count"] = int(stats.get("likeCount", 0))
+                        v["description"] = str(snippet.get("description") or "")
 
             if crawl_status == 'PENDING':
                 break

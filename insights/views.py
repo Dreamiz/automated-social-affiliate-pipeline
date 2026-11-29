@@ -9,7 +9,13 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import render
 
 from .access import dashboard_access_required
-from .models import AffiliateProduct, AffiliateRecommendation, PurchaseIntentAssessment
+from .models import (
+    AffiliateProduct,
+    AffiliateRecommendation,
+    ContentRagProfile,
+    ContentRagRecommendation,
+    PurchaseIntentAssessment,
+)
 from .services.pipeline_repository import (
     fetch_channel,
     fetch_channel_page,
@@ -156,6 +162,7 @@ def _recommendations_for_context(
     run_id: str | None,
     channel_id: str,
     content_id: str = "",
+    source_type: str = "",
     content_title: str = "",
     content_category: str = "",
 ) -> list[dict[str, Any]]:
@@ -185,6 +192,8 @@ def _recommendations_for_context(
                 entry["recommendation_count"] += 1
                 entry["relevance_score"] = max(entry["relevance_score"], recommendation.relevance_score)
                 rationale = recommendation.rationale if isinstance(recommendation.rationale, dict) else {}
+                if rationale.get("source") == "content_rag":
+                    entry["source"] = "rag_purchase_intent"
                 entry["matched_terms"].update(rationale.get("matched_terms", []))
 
             if grouped:
@@ -198,6 +207,42 @@ def _recommendations_for_context(
         except DatabaseError:
             # A fresh dashboard can be deployed before its Django tables are ready.
             pass
+
+    # Content RAG remains useful even when no comment has reached
+    # READY_TO_BUY.  It answers product relevance, not purchase intent.
+    try:
+        profiles = ContentRagProfile.objects.filter(channel_id=channel_id)
+        if content_id:
+            profiles = profiles.filter(content_id=content_id)
+            if source_type in {"video", "short"}:
+                profiles = profiles.filter(source_type=source_type)
+        retrievals = (
+            ContentRagRecommendation.objects.filter(profile__in=profiles)
+            .select_related("profile", "product")
+            .order_by("rank", "-relevance_score")
+        )
+        grouped_rag: dict[int, dict[str, Any]] = {}
+        for retrieval in retrievals:
+            evidence = retrieval.evidence if isinstance(retrieval.evidence, dict) else {}
+            entry = grouped_rag.setdefault(
+                retrieval.product_id,
+                {
+                    "product": retrieval.product,
+                    "recommendation_count": 0,
+                    "relevance_score": retrieval.relevance_score,
+                    "matched_terms": set(),
+                    "source": "content_rag",
+                },
+            )
+            entry["relevance_score"] = max(entry["relevance_score"], retrieval.relevance_score)
+            entry["matched_terms"].update(evidence.get("matched_terms", []))
+        if grouped_rag:
+            rows = list(grouped_rag.values())
+            for row in rows:
+                row["matched_terms"] = sorted(row["matched_terms"])
+            return sorted(rows, key=lambda item: -float(item["relevance_score"]))[:8]
+    except DatabaseError:
+        pass
 
     try:
         products = list(AffiliateProduct.objects.filter(is_active=True))
@@ -346,6 +391,7 @@ def content_detail(request, source_type: str, content_id: str):
         run_id=run_id,
         channel_id=content["channel_id"],
         content_id=content_id,
+        source_type=source_type,
         content_title=content["title"],
         content_category=content["category"],
     )

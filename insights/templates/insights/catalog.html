@@ -1,15 +1,17 @@
 {% extends 'insights/base.html' %}
 {% block title %}Affiliate catalog | Social Affiliate Insights{% endblock %}
 {% block content %}
-<section class="hero compact"><div><p class="eyebrow">CONTENT-BASED RECOMMENDATION</p><h1>Affiliate catalog</h1><p>Chỉ dùng link do chủ đồ án hoặc đối tác xác thực trong Django Admin.</p></div></section>
+<section class="hero compact"><div><p class="eyebrow">CONTENT-BASED RECOMMENDATION</p><h1>Affiliate catalog</h1><p>Link được quản trị thủ công hoặc đồng bộ từ nguồn Publisher AccessTrade có provenance; mô hình không tự sinh link.</p></div></section>
 <div class="filter-row"><a class="{% if not selected_category %}selected{% endif %}" href="{% url 'catalog' %}">Tất cả</a>{% for category in categories %}<a class="{% if selected_category == category %}selected{% endif %}" href="?category={{ category|urlencode }}">{{ category }}</a>{% endfor %}</div>
 <section class="product-grid">
 {% for product in products %}
   <article class="product-card">
+    {% if product.image_url %}<div class="product-image"><img src="{{ product.image_url }}" alt="{{ product.name }}" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.product-image').remove()"></div>{% endif %}
     <p class="eyebrow">{{ product.category }}</p><h2>{{ product.name }}</h2>
-    {% if product.brand %}<p>{{ product.brand }}</p>{% endif %}
+    {% if product.brand or product.merchant %}<p>{{ product.brand }}{% if product.brand and product.merchant %} · {% endif %}{{ product.merchant }}</p>{% endif %}
+    {% if product.discount_price or product.price %}<p class="product-price">{% if product.discount_price %}{{ product.discount_price|floatformat:"-0" }} {{ product.currency }}{% else %}{{ product.price|floatformat:"-0" }} {{ product.currency }}{% endif %}{% if product.price and product.discount_price and product.discount_price < product.price %}<small>Giá niêm yết {{ product.price|floatformat:"-0" }} {{ product.currency }}</small>{% endif %}</p>{% endif %}
     <p>{{ product.description|default:'Chưa có mô tả.' }}</p>
-    <p class="keyword-list">{{ product.keywords }}</p>
+    <p class="keyword-list">{{ product.keywords }}</p><small class="catalog-provenance">Nguồn: {{ product.catalog_source }}</small>
     {% if product.affiliate_url %}<a class="affiliate-link" href="{{ product.affiliate_url }}" rel="nofollow sponsored noopener" target="_blank">Mở link affiliate</a>{% else %}<span class="muted">Chưa cấu hình link affiliate</span>{% endif %}
   </article>
 {% empty %}

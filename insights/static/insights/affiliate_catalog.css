@@ -1,0 +1,30 @@
+/* Catalog metadata obtained from a verified affiliate source. */
+.product-image {
+  aspect-ratio: 16 / 9;
+  background: #f4f6f8;
+  border-radius: 11px;
+  margin: -.15rem 0 .2rem;
+  overflow: hidden;
+}
+
+.product-image img {
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.product-price {
+  color: #b14120 !important;
+  font-size: 1.05rem;
+  font-weight: 850;
+}
+
+.product-price small {
+  color: var(--muted);
+  font-size: .76rem;
+  font-weight: 500;
+  text-decoration: line-through;
+}
+
+.catalog-provenance { font-size: .74rem; }

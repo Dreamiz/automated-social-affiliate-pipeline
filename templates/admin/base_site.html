@@ -8,11 +8,50 @@
   <link rel="stylesheet" href="{% static 'insights/admin-theme.css' %}">
 {% endblock %}
 
+{% block extrahead %}
+  {{ block.super }}
+  <script>
+    (() => {
+      try {
+        const stored = window.localStorage.getItem('social-affiliate-theme');
+        document.documentElement.dataset.theme = stored === 'dark' ? 'dark' : 'light';
+      } catch (_) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
+{% endblock %}
+
 {% block branding %}
   <h1 id="site-name"><a href="{% url 'admin:index' %}">Social Affiliate Insights</a></h1>
 {% endblock %}
 
 {% block userlinks %}
+  <button class="admin-theme-toggle" id="admin-theme-toggle" type="button" aria-pressed="false" aria-label="Chuyển sang giao diện tối">◐</button>
   <a class="admin-dashboard-return" href="{% url 'dashboard' %}">Về dashboard</a>
   {{ block.super }}
+{% endblock %}
+
+{% block footer %}
+  {{ block.super }}
+  <script>
+    (() => {
+      const key = 'social-affiliate-theme';
+      const toggle = document.getElementById('admin-theme-toggle');
+      const setTheme = (theme) => {
+        document.documentElement.dataset.theme = theme;
+        if (toggle) {
+          const dark = theme === 'dark';
+          toggle.setAttribute('aria-pressed', String(dark));
+          toggle.setAttribute('aria-label', dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối');
+        }
+      };
+      setTheme(document.documentElement.dataset.theme || 'light');
+      toggle?.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        try { window.localStorage.setItem(key, next); } catch (_) { /* Keep setting for this page. */ }
+        setTheme(next);
+      });
+    })();
+  </script>
 {% endblock %}
