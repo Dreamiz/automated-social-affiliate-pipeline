@@ -39,12 +39,13 @@
     </div>
     <span class="table-count">Trang {{ channel_page.page }} / {{ total_pages }}</span>
   </div>
-  <form class="explorer-search" method="get" role="search" aria-label="Tìm kiếm kênh" data-live-search>
+  <form class="explorer-search" method="get" role="search" aria-label="Tìm kiếm kênh" data-live-search data-suggestions-url="{% url 'channel_suggestions' %}">
     {% if run_id %}<input type="hidden" name="run_id" value="{{ run_id }}">{% endif %}
     <label for="channel-search">Tìm kênh</label>
     <span class="search-input-wrap">
       <svg class="search-input-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="m20 20-4.4-4.4m1.4-5.1a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z"/></svg>
-      <input id="channel-search" name="q" type="search" value="{{ search_query }}" placeholder="Tên hoặc Channel ID" maxlength="100">
+      <input id="channel-search" name="q" type="search" value="{{ search_query }}" placeholder="Tên hoặc Channel ID" maxlength="100" autocomplete="off" aria-autocomplete="list" aria-controls="channel-suggestions" aria-expanded="false">
+      <span id="channel-suggestions" class="search-suggestions" role="listbox" aria-label="Gợi ý kênh" hidden></span>
     </span>
     <button class="search-button" type="submit">Tìm kiếm</button>
     {% if search_query %}<a class="outline-button" href="{% url 'dashboard' %}{% if run_id %}?run_id={{ run_id|urlencode }}{% endif %}">Xóa lọc</a>{% endif %}
@@ -69,9 +70,9 @@
           <tr>
             <td class="channel-name-cell">
               <div class="channel-name-with-thumbnail">
-                {% if row.thumbnail_url %}<span class="channel-thumbnail" aria-hidden="true">
-                  <img src="{{ row.thumbnail_url }}" alt="" loading="lazy" width="56" height="56" referrerpolicy="no-referrer" onerror="this.closest('.channel-thumbnail').remove()">
-                </span>{% endif %}
+                <span class="channel-thumbnail{% if not row.thumbnail_url %} channel-thumbnail-missing{% endif %}" aria-hidden="true">
+                  {% if row.thumbnail_url %}<img src="{{ row.thumbnail_url }}" alt="" loading="lazy" width="56" height="56" referrerpolicy="no-referrer" onerror="this.hidden=true;this.parentElement.classList.add('channel-thumbnail-missing')">{% endif %}
+                </span>
                 <div>
                   <a class="channel-link" href="{% url 'channel_detail' row.channel_id %}">{{ row.name }}</a>
                   {% if row.category %}<small>{{ row.category }}</small>{% endif %}
@@ -157,18 +158,100 @@
     const status = form?.querySelector('.search-status');
     if (!form || !input) return;
 
+    const suggestionBox = form.querySelector('#channel-suggestions');
+    const endpoint = form.dataset.suggestionsUrl;
     let timer;
-    const submitSearch = () => {
-      if (status) status.textContent = 'Đang cập nhật…';
-      if (typeof form.requestSubmit === 'function') form.requestSubmit();
-      else form.submit();
+    let controller;
+    let activeIndex = -1;
+
+    const clearSuggestions = () => {
+      if (!suggestionBox) return;
+      suggestionBox.replaceChildren();
+      suggestionBox.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      activeIndex = -1;
     };
-    const scheduleSearch = () => {
+    const renderSuggestions = (suggestions) => {
+      if (!suggestionBox) return;
+      clearSuggestions();
+      if (!suggestions.length) return;
+      const fragment = document.createDocumentFragment();
+      suggestions.forEach((item, index) => {
+        const link = document.createElement('a');
+        link.className = 'search-suggestion';
+        link.href = item.url;
+        link.id = `channel-suggestion-${index}`;
+        link.role = 'option';
+        link.setAttribute('aria-selected', 'false');
+        const avatar = document.createElement('span');
+        avatar.className = 'suggestion-thumbnail';
+        if (item.thumbnail_url) {
+          const image = document.createElement('img');
+          image.src = item.thumbnail_url;
+          image.alt = '';
+          image.loading = 'lazy';
+          image.referrerPolicy = 'no-referrer';
+          image.addEventListener('error', () => image.remove());
+          avatar.append(image);
+        }
+        const copy = document.createElement('span');
+        const title = document.createElement('strong');
+        title.textContent = item.name;
+        const detail = document.createElement('small');
+        detail.textContent = `${item.video_count} Video · ${item.short_count} Shorts`;
+        copy.append(title, detail);
+        link.append(avatar, copy);
+        fragment.append(link);
+      });
+      suggestionBox.append(fragment);
+      suggestionBox.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+    };
+    const fetchSuggestions = async () => {
+      const query = input.value.trim();
+      if (query.length < 2 || !endpoint) {
+        clearSuggestions();
+        if (status) status.textContent = query ? 'Nhập thêm 1 ký tự để xem gợi ý.' : '';
+        return;
+      }
+      controller?.abort();
+      controller = new AbortController();
+      if (status) status.textContent = 'Đang tìm gợi ý…';
+      try {
+        const response = await fetch(`${endpoint}?q=${encodeURIComponent(query)}`, { signal: controller.signal, headers: { Accept: 'application/json' } });
+        if (!response.ok) throw new Error('Suggestion request failed');
+        const data = await response.json();
+        if (input.value.trim() !== query) return;
+        renderSuggestions(data.suggestions || []);
+        if (status) status.textContent = data.suggestions?.length ? `${data.suggestions.length} gợi ý — Enter để lọc toàn dashboard.` : 'Không có gợi ý phù hợp.';
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+        clearSuggestions();
+        if (status) status.textContent = 'Không tải được gợi ý. Bạn vẫn có thể nhấn Enter để tìm.';
+      }
+    };
+    input.addEventListener('input', () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(submitSearch, 400);
-    };
-    input.addEventListener('input', scheduleSearch);
-    input.addEventListener('search', scheduleSearch);
+      timer = window.setTimeout(fetchSuggestions, 180);
+    });
+    input.addEventListener('search', () => { if (!input.value) clearSuggestions(); });
+    input.addEventListener('keydown', (event) => {
+      const options = suggestionBox ? Array.from(suggestionBox.querySelectorAll('.search-suggestion')) : [];
+      if (!options.length) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        activeIndex = event.key === 'ArrowDown' ? (activeIndex + 1) % options.length : (activeIndex - 1 + options.length) % options.length;
+        options.forEach((option, index) => option.setAttribute('aria-selected', String(index === activeIndex)));
+        input.setAttribute('aria-activedescendant', options[activeIndex].id);
+      } else if (event.key === 'Enter' && activeIndex >= 0) {
+        event.preventDefault();
+        options[activeIndex].click();
+      } else if (event.key === 'Escape') {
+        clearSuggestions();
+        input.removeAttribute('aria-activedescendant');
+      }
+    });
+    document.addEventListener('click', (event) => { if (!form.contains(event.target)) clearSuggestions(); });
   })();
 </script>
 {% endblock %}

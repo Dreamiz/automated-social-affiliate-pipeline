@@ -28,8 +28,12 @@ provision_dashboard_account() {
     exit 1
   fi
 
+  local reset_args=()
+  if [[ "${DASHBOARD_RESET_PASSWORDS:-0}" == "1" ]]; then
+    reset_args+=(--reset-password)
+  fi
   DASHBOARD_USER_PASSWORD="$password" \
-    python manage.py provision_dashboard_user --username "$username" --role "$role"
+    python manage.py provision_dashboard_user --username "$username" --role "$role" "${reset_args[@]}"
 }
 
 provision_dashboard_account admin DASHBOARD_ADMIN_USERNAME DASHBOARD_ADMIN_PASSWORD

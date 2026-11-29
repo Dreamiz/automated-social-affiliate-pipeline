@@ -122,13 +122,50 @@ class DashboardViewTests(TestCase):
         assert "Intent / affiliate" in body
         assert 'name="q"' in body
         assert "data-live-search" in body
+        assert reverse("channel_suggestions") in body
+        assert 'id="channel-suggestions"' in body
         assert "search-input-icon" in body
+        assert "channel-thumbnail" in body
         assert "YOUTUBE → NLP → AFFILIATE" not in body
         assert "Copyright © HA THE QUAN" in body
         assert "Cập nhật catalog" not in body
         assert fetch_channel_page.call_args.kwargs["search"] == "Kênh kiểm thử"
         assert fetch_corpus_scope.call_args.kwargs["search"] == "Kênh kiểm thử"
         assert fetch_matching_channel_ids.call_args.kwargs["search"] == "Kênh kiểm thử"
+
+    @patch("insights.views.fetch_channel_suggestions")
+    def test_channel_suggestions_are_compact_and_do_not_need_dashboard_reload(self, fetch_channel_suggestions):
+        fetch_channel_suggestions.return_value = [{
+            "channel_id": "UC-suggested",
+            "name": "Kênh gợi ý",
+            "thumbnail_url": "https://example.test/channel.jpg",
+            "video_count": 7,
+            "short_count": 3,
+        }]
+
+        response = self.client.get(reverse("channel_suggestions"), {"q": "Kênh"})
+
+        assert response.status_code == 200
+        assert response.json() == {
+            "query": "Kênh",
+            "suggestions": [{
+                "channel_id": "UC-suggested",
+                "name": "Kênh gợi ý",
+                "thumbnail_url": "https://example.test/channel.jpg",
+                "video_count": 7,
+                "short_count": 3,
+                "url": reverse("channel_detail", args=["UC-suggested"]),
+            }],
+        }
+        assert fetch_channel_suggestions.call_args.kwargs == {"country": "VN", "search": "Kênh"}
+
+    @patch("insights.views.fetch_channel_suggestions")
+    def test_channel_suggestions_wait_for_two_characters(self, fetch_channel_suggestions):
+        response = self.client.get(reverse("channel_suggestions"), {"q": "K"})
+
+        assert response.status_code == 200
+        assert response.json() == {"query": "K", "suggestions": []}
+        fetch_channel_suggestions.assert_not_called()
 
     def test_django_admin_uses_project_theme_and_has_dashboard_return_link(self):
         admin = get_user_model().objects.create_superuser(

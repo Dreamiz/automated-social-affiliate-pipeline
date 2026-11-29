@@ -73,6 +73,18 @@
   width: 56px;
 }
 
+.channel-thumbnail::before {
+  color: #fff;
+  content: "▶";
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.channel-thumbnail.channel-thumbnail-missing {
+  background: linear-gradient(135deg, #313943, #6e7886);
+}
+
 .channel-thumbnail img {
   height: 100%;
   inset: 0;

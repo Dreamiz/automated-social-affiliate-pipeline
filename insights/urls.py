@@ -17,6 +17,7 @@ urlpatterns = [
         name="content_detail",
     ),
     path("catalog/", views.catalog, name="catalog"),
+    path("api/channels/suggestions/", views.channel_suggestions, name="channel_suggestions"),
     path("api/summary/", views.summary_api, name="summary_api"),
     path("health/", views.health, name="health"),
 ]

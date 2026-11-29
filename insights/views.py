@@ -7,6 +7,7 @@ from django.db import DatabaseError, connection
 from django.db.models import Count, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import render
+from django.urls import reverse
 
 from .access import dashboard_access_required
 from .models import (
@@ -19,6 +20,7 @@ from .models import (
 from .services.pipeline_repository import (
     fetch_channel,
     fetch_channel_page,
+    fetch_channel_suggestions,
     fetch_channel_titles,
     fetch_content_activity,
     fetch_content_comments,
@@ -314,6 +316,30 @@ def dashboard(request):
         "catalog_count": _active_catalog_count(),
         "assessment_count": assessment_count,
         "search_query": search_query,
+    })
+
+
+@dashboard_access_required
+def channel_suggestions(request):
+    """Return compact channel matches for the no-reload explorer typeahead."""
+    search_query = _requested_search(request)
+    if len(search_query) < 2:
+        return JsonResponse({"query": search_query, "suggestions": []})
+
+    suggestions = fetch_channel_suggestions(country=DEFAULT_COUNTRY, search=search_query)
+    return JsonResponse({
+        "query": search_query,
+        "suggestions": [
+            {
+                "channel_id": item["channel_id"],
+                "name": item["name"],
+                "thumbnail_url": item["thumbnail_url"],
+                "video_count": item["video_count"],
+                "short_count": item["short_count"],
+                "url": reverse("channel_detail", args=[item["channel_id"]]),
+            }
+            for item in suggestions
+        ],
     })
 
 

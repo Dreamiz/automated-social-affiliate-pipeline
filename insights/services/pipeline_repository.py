@@ -214,6 +214,64 @@ def fetch_matching_channel_ids(country: str = "VN", *, search: str = "") -> list
     return [str(row["channel_id"]) for row in rows if row.get("channel_id")]
 
 
+def fetch_channel_suggestions(
+    *,
+    country: str = "VN",
+    search: str = "",
+    limit: int = 8,
+) -> list[dict[str, Any]]:
+    """Find a compact eligible channel list for the dashboard typeahead.
+
+    This read-only query never calls YouTube and only returns channels that already
+    have a Video or a Short, matching the scope of the explorer table.
+    """
+    country = (country or "VN").upper()
+    search = " ".join(str(search or "").split())[:100]
+    if len(search) < 2:
+        return []
+    limit = min(10, max(1, int(limit)))
+    pattern = f"%{search}%"
+    prefix = f"{search}%"
+    try:
+        rows = _query_rows(
+            """
+            SELECT
+                channel.channel_id,
+                channel.name,
+                COALESCE(
+                    channel.metadata #>> '{thumbnails,high,url}',
+                    channel.metadata #>> '{thumbnails,medium,url}',
+                    channel.metadata #>> '{thumbnails,default,url}',
+                    ''
+                ) AS thumbnail_url,
+                (SELECT COUNT(*) FROM videos video WHERE video.channel_id = channel.channel_id) AS video_count,
+                (SELECT COUNT(*) FROM youtube_shorts short WHERE short.channel_id = channel.channel_id) AS short_count
+            FROM youtube_channels channel
+            WHERE channel.country = %s
+              AND (channel.name ILIKE %s OR channel.channel_id ILIKE %s)
+              AND (
+                  EXISTS (SELECT 1 FROM videos video WHERE video.channel_id = channel.channel_id)
+                  OR EXISTS (SELECT 1 FROM youtube_shorts short WHERE short.channel_id = channel.channel_id)
+              )
+            ORDER BY
+                CASE WHEN channel.name ILIKE %s THEN 0 ELSE 1 END,
+                CASE WHEN channel.name ILIKE %s THEN 0 ELSE 1 END,
+                channel.name ASC,
+                channel.channel_id ASC
+            LIMIT %s
+            """,
+            [country, pattern, pattern, search, prefix, limit],
+        )
+    except DatabaseError:
+        return []
+    for row in rows:
+        row["name"] = str(row.get("name") or "Kênh chưa đặt tên")
+        row["thumbnail_url"] = str(row.get("thumbnail_url") or "")
+        row["video_count"] = _as_int(row.get("video_count"))
+        row["short_count"] = _as_int(row.get("short_count"))
+    return rows
+
+
 def fetch_channel_page(
     *,
     run_id: str | None,
