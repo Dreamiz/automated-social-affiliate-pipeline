@@ -1,11 +1,11 @@
 /* Pagination is a panel footer, not part of the scrollable table.
    This overrides the older negative table margin interaction that caused the
    next-page control to appear on top of the final channel row. */
-.channel-panel .channel-table-wrap {
+.table-panel .paginated-table-wrap {
   margin-bottom: 0;
 }
 
-.channel-panel .pagination {
+.table-panel > .pagination {
   align-items: center;
   background: var(--surface);
   border-top: 1px solid var(--line);
@@ -20,21 +20,21 @@
   z-index: 0;
 }
 
-.channel-panel .pagination .outline-button {
+.table-panel > .pagination .outline-button {
   flex: 0 0 auto;
 }
 
-html[data-theme="dark"] .channel-panel .pagination {
+html[data-theme="dark"] .table-panel > .pagination {
   background: var(--surface);
 }
 
 @media (max-width: 620px) {
-  .channel-panel .pagination {
+  .table-panel > .pagination {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .channel-panel .pagination .outline-button {
+  .table-panel > .pagination .outline-button {
     text-align: center;
   }
 }

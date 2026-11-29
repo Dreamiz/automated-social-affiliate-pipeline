@@ -60,6 +60,20 @@ class DashboardViewTests(TestCase):
         assert "data-password-toggle" in body
         assert "theme-toggle" in body
 
+    def test_private_pages_and_login_are_not_cached_in_browser_history(self):
+        dashboard = self.client.get(reverse("dashboard"))
+        assert "no-store" in dashboard["Cache-Control"]
+        assert dashboard["Pragma"] == "no-cache"
+
+        self.client.logout()
+        login = self.client.get(reverse("login"))
+        assert "no-store" in login["Cache-Control"]
+
+    def test_signed_in_user_is_redirected_away_from_login_page(self):
+        response = self.client.get(reverse("login"))
+        assert response.status_code == 302
+        assert response.url == reverse("dashboard")
+
     def test_health_and_summary_expose_machine_readable_status(self):
         health = self.client.get(reverse("health"))
         summary = self.client.get(reverse("summary_api"))
@@ -292,6 +306,8 @@ class DashboardViewTests(TestCase):
         body = response.content.decode()
         assert "Video kiểm thử" in body
         assert "scroll-table" in body
+        assert "paginated-table-wrap" in body
+        assert "insights/pagination.css" in body
         assert reverse("content_detail", args=["video", "video-test"]) in body
         assert "https://i.ytimg.com/vi/video-test/hqdefault.jpg" in body
         assert fetch_content_page.call_args.kwargs["search"] == "Video kiểm thử"

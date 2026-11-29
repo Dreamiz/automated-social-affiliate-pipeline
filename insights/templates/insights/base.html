@@ -46,6 +46,12 @@
   <footer>Copyright © HA THE QUAN</footer>
   <script>
     (() => {
+      // Do not redraw an old authenticated page from the browser back/forward
+      // cache after logout. The reload makes the server re-check the session.
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) window.location.reload();
+      });
+
       const key = 'social-affiliate-theme';
       const toggle = document.getElementById('theme-toggle');
       const setTheme = (theme) => {

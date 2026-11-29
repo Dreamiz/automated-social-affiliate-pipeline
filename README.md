@@ -784,9 +784,15 @@ Manual Deploy: `DASHBOARD_ADMIN_USERNAME`, `DASHBOARD_ADMIN_PASSWORD`,
 `DASHBOARD_ANALYST_USERNAME`, `DASHBOARD_ANALYST_PASSWORD`,
 `DASHBOARD_VIEWER_USERNAME`, `DASHBOARD_VIEWER_PASSWORD`. Build sẽ tạo (hoặc
 cập nhật role của) các user tương ứng; user đã tồn tại không bị đổi mật khẩu.
-Sau lần khởi tạo, quản trị viên đăng nhập `/admin/` để tạo thêm user/gán group
-và nên xóa các biến `*_PASSWORD` khỏi Render Environment để không giữ mật khẩu
-khởi tạo dài hạn.
+
+Để đổi mật khẩu của tài khoản đã có, giữ sáu biến trên với giá trị mới, đặt
+`DASHBOARD_RESET_PASSWORDS=1`, rồi chạy **một** Manual Deploy. Sau build thành
+công phải đổi biến này về `0`; như vậy password không bị ghi lại trong mã nguồn
+hay bị đặt lại ở mọi lần Render tự deploy. Nhập tên đăng nhập và mật khẩu demo
+được chủ dự án cung cấp trực tiếp trong Render Environment, không commit chúng
+vào GitHub. Đăng nhập tại `/accounts/login/`. Sau lần khởi tạo, quản trị viên
+đăng nhập `/admin/` để tạo thêm user/gán group và nên xóa các biến `*_PASSWORD`
+khỏi Render Environment để không giữ mật khẩu khởi tạo dài hạn.
 
 Dashboard tự ẩn các Channel chưa có Video/Short khỏi bảng để tránh loãng, nhưng
 không xóa chúng khỏi PostgreSQL. Ô tìm kiếm Channel hỗ trợ tên/Channel ID; ô ở
