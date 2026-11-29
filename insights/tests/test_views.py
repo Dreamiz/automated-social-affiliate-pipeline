@@ -126,6 +126,7 @@ class DashboardViewTests(TestCase):
         assert 'id="channel-suggestions"' in body
         assert "search-input-icon" in body
         assert "channel-thumbnail" in body
+        assert "insights/pagination.css" in body
         assert "YOUTUBE → NLP → AFFILIATE" not in body
         assert "Copyright © HA THE QUAN" in body
         assert "Cập nhật catalog" not in body
