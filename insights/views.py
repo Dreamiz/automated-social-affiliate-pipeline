@@ -40,6 +40,9 @@ DEFAULT_COUNTRY = "VN"
 CONTENT_PAGE_SIZE = 50
 DEFAULT_CHANNEL_FILTERS = ("video", "short")
 CHANNEL_FILTER_OPTIONS = frozenset(("video", "short", "empty", "comments"))
+CONTENT_SORT_OPTIONS = frozenset(("newest", "views_desc", "views_asc", "comments_desc", "comments_asc"))
+COMMENT_SORT_OPTIONS = frozenset(("newest", "likes_desc"))
+DISPLAY_LIMIT_OPTIONS = frozenset(("all", "5", "10", "20"))
 
 
 def _intent_metrics(queryset):
@@ -103,6 +106,16 @@ def _requested_channel_filters(request) -> tuple[str, ...]:
     if not raw_values:
         selected = set(DEFAULT_CHANNEL_FILTERS)
     return tuple(value for value in ("video", "short", "empty", "comments") if value in selected)
+
+
+def _requested_choice(request, name: str, allowed: frozenset[str], default: str) -> str:
+    value = str(request.GET.get(name, default)).lower()
+    return value if value in allowed else default
+
+
+def _page_size_from_limit(value: str) -> int:
+    """`all` keeps complete result navigation without rendering an unbounded table."""
+    return 50 if value == "all" else int(value)
 
 
 def _channel_filter_query(filters: tuple[str, ...]) -> str:
@@ -398,14 +411,17 @@ def channel_content(request, channel_id: str, source_type: str):
         raise Http404("Không tìm thấy kênh trong corpus đang hiển thị.")
     _enrich_channel_intent_metrics([channel], run_id)
     search_query = _requested_search(request)
+    content_sort = _requested_choice(request, "sort", CONTENT_SORT_OPTIONS, "views_desc")
+    content_limit = _requested_choice(request, "limit", DISPLAY_LIMIT_OPTIONS, "all")
     try:
         content_page = fetch_content_page(
             channel_id=channel_id,
             source_type=source_type,
             run_id=run_id,
             search=search_query,
+            sort=content_sort,
             page=_requested_page(request),
-            page_size=CONTENT_PAGE_SIZE,
+            page_size=_page_size_from_limit(content_limit),
         )
     except ValueError as error:
         raise Http404("Loại nội dung không hợp lệ.") from error
@@ -417,6 +433,8 @@ def channel_content(request, channel_id: str, source_type: str):
         "run_id": run_id or "",
         "total_pages": total_pages,
         "search_query": search_query,
+        "content_sort": content_sort,
+        "content_limit": content_limit,
     })
 
 
@@ -433,11 +451,17 @@ def content_detail(request, source_type: str, content_id: str):
     channel = fetch_channel(content["channel_id"], run_id)
     if channel is not None:
         _enrich_channel_intent_metrics([channel], run_id)
-    comments = fetch_content_comments(
+    comment_sort = _requested_choice(request, "comment_sort", COMMENT_SORT_OPTIONS, "newest")
+    comment_limit = _requested_choice(request, "comment_limit", DISPLAY_LIMIT_OPTIONS, "all")
+    comments_page = fetch_content_comments(
         content_id=content_id,
         source_type=source_type,
         run_id=run_id,
+        sort=comment_sort,
+        page=_requested_page(request),
+        page_size=_page_size_from_limit(comment_limit),
     )
+    comments = comments_page["items"]
     _enrich_comment_intent_metrics(comments, run_id)
     activity = fetch_content_activity(content_id=content_id, source_type=source_type)
     sentiment = fetch_content_sentiment(content_id=content_id, run_id=run_id)
@@ -471,7 +495,10 @@ def content_detail(request, source_type: str, content_id: str):
         "source_type": source_type,
         "run_id": run_id or "",
         "comments": comments,
-        "comments_truncated": content["comment_count"] > len(comments),
+        "comments_page": comments_page,
+        "comment_total_pages": max(1, ceil(comments_page["total"] / comments_page["page_size"])),
+        "comment_sort": comment_sort,
+        "comment_limit": comment_limit,
         "recommendations": recommendations,
         "chart_data": chart_data,
         "has_sentiment_data": sum(chart_data["sentiment"]["values"]) > 0,

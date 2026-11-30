@@ -266,7 +266,7 @@ def fetch_matching_channel_ids(
     )
     try:
         rows = _query_rows(
-            """
+            f"""
             WITH matching_channels AS (
                 SELECT channel.channel_id
                 FROM youtube_channels channel
@@ -572,17 +572,25 @@ def fetch_content_page(
     source_type: str,
     run_id: str | None,
     search: str = "",
+    sort: str = "views_desc",
     page: int = 1,
     page_size: int = 50,
 ) -> dict[str, Any]:
     """List a channel's Videos or Shorts. The table name is always whitelisted."""
     table, source_name = _source(source_type)
     page = max(1, int(page))
-    page_size = min(100, max(10, int(page_size)))
+    page_size = min(100, max(1, int(page_size)))
     offset = (page - 1) * page_size
     selected_run = run_id or ""
     search = _normalise_search(search)
     search_pattern = f"%{search}%"
+    order_by = {
+        "newest": "item.published_at DESC NULLS LAST, item.view_count DESC, item.title ASC",
+        "views_desc": "item.view_count DESC, item.published_at DESC NULLS LAST, item.title ASC",
+        "views_asc": "item.view_count ASC, item.published_at DESC NULLS LAST, item.title ASC",
+        "comments_desc": "COALESCE(comment_counts.comment_count, 0) DESC, item.published_at DESC NULLS LAST, item.title ASC",
+        "comments_asc": "COALESCE(comment_counts.comment_count, 0) ASC, item.published_at DESC NULLS LAST, item.title ASC",
+    }.get(sort, "item.view_count DESC, item.published_at DESC NULLS LAST, item.title ASC")
     try:
         total_row = _query_one(
             f"""
@@ -631,7 +639,7 @@ def fetch_content_page(
             LEFT JOIN ranked_labels ON ranked_labels.video_id = item.video_id AND ranked_labels.label_rank = 1
             WHERE item.channel_id = %s
               AND (%s = '' OR item.title ILIKE %s OR item.video_id ILIKE %s)
-            ORDER BY item.view_count DESC, item.published_at DESC NULLS LAST, item.title ASC
+            ORDER BY {order_by}
             LIMIT %s OFFSET %s
             """,
             [
@@ -668,6 +676,7 @@ def fetch_content_page(
         "page": page,
         "page_size": page_size,
         "source_name": source_name,
+        "sort": sort,
     }
 
 
@@ -706,14 +715,30 @@ def fetch_content_comments(
     content_id: str,
     source_type: str,
     run_id: str | None,
-    limit: int = 250,
-) -> list[dict[str, Any]]:
-    """Get a bounded, scrollable comment table enriched with persisted NLP data."""
+    sort: str = "newest",
+    page: int = 1,
+    page_size: int = 50,
+) -> dict[str, Any]:
+    """Get a paginated comment table; the order is strictly whitelisted."""
     selected_run = run_id or ""
-    limit = min(500, max(20, int(limit)))
+    page = max(1, int(page))
+    page_size = min(100, max(1, int(page_size)))
+    offset = (page - 1) * page_size
+    order_by = {
+        "newest": "comment.published_at DESC NULLS LAST, comment.like_count DESC, comment.comment_id ASC",
+        "likes_desc": "comment.like_count DESC, comment.published_at DESC NULLS LAST, comment.comment_id ASC",
+    }.get(sort, "comment.published_at DESC NULLS LAST, comment.like_count DESC, comment.comment_id ASC")
     try:
-        rows = _query_rows(
+        total_row = _query_one(
             """
+            SELECT COUNT(*) AS total
+            FROM youtube_comments comment
+            WHERE comment.video_id = %s AND comment.source_type = %s
+            """,
+            [content_id, source_type],
+        )
+        rows = _query_rows(
+            f"""
             SELECT
                 comment.comment_id,
                 comment.text,
@@ -727,13 +752,13 @@ def fetch_content_comments(
             LEFT JOIN sentiment_comment_results result
                 ON result.comment_id = comment.comment_id AND result.run_id = %s
             WHERE comment.video_id = %s AND comment.source_type = %s
-            ORDER BY comment.published_at DESC NULLS LAST, comment.like_count DESC, comment.comment_id ASC
-            LIMIT %s
+            ORDER BY {order_by}
+            LIMIT %s OFFSET %s
             """,
-            [selected_run, content_id, source_type, limit],
+            [selected_run, content_id, source_type, page_size, offset],
         )
     except DatabaseError:
-        return []
+        return {"available": False, "items": [], "total": 0, "page": page, "page_size": page_size, "sort": sort}
     _normalise_rows(rows, ("like_count",))
     for item in rows:
         item["intent_label"] = ""
@@ -742,7 +767,14 @@ def fetch_content_comments(
         item["label_display"] = {"POS": "Tích cực", "NEG": "Tiêu cực", "NEU": "Trung lập/thông tin"}.get(
             item["final_label"], "Chưa có NLP"
         )
-    return rows
+    return {
+        "available": True,
+        "items": rows,
+        "total": _as_int((total_row or {}).get("total")),
+        "page": page,
+        "page_size": page_size,
+        "sort": sort,
+    }
 
 
 def fetch_content_activity(*, content_id: str, source_type: str) -> list[dict[str, Any]]:

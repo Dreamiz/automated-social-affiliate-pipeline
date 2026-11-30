@@ -77,9 +77,26 @@
 <section class="panel table-panel comments-panel">
   <div class="panel-heading">
     <div><p class="eyebrow">COMMENTS</p><h2>Bình luận và kết quả phân tích</h2></div>
-    <span class="table-count">{{ comments|length }} / {{ content.comment_count }} dòng</span>
+    <span class="table-count">{{ comments|length }} / {{ comments_page.total }} dòng</span>
   </div>
-  {% if comments_truncated %}<p class="muted table-note">Chỉ nạp 250 bình luận mới nhất/lượt thích cao nhất để trang phản hồi nhanh; dữ liệu gốc vẫn lưu trong PostgreSQL.</p>{% endif %}
+  <form class="table-controls" method="get" aria-label="Điều khiển danh sách bình luận">
+    {% if run_id %}<input type="hidden" name="run_id" value="{{ run_id }}">{% endif %}
+    <label class="select-control" for="comment-sort"><span>Sắp xếp</span>
+      <select id="comment-sort" name="comment_sort">
+        <option value="newest"{% if comment_sort == 'newest' %} selected{% endif %}>Bình luận mới nhất</option>
+        <option value="likes_desc"{% if comment_sort == 'likes_desc' %} selected{% endif %}>Tương tác cao nhất</option>
+      </select>
+    </label>
+    <label class="select-control" for="comment-limit"><span>Hiển thị</span>
+      <select id="comment-limit" name="comment_limit">
+        <option value="all"{% if comment_limit == 'all' %} selected{% endif %}>Tất cả</option>
+        <option value="5"{% if comment_limit == '5' %} selected{% endif %}>Top 5</option>
+        <option value="10"{% if comment_limit == '10' %} selected{% endif %}>Top 10</option>
+        <option value="20"{% if comment_limit == '20' %} selected{% endif %}>Top 20</option>
+      </select>
+    </label>
+    <button class="filter-apply-button" type="submit">Áp dụng</button>
+  </form>
   {% if comments %}
   <div class="table-wrap scroll-table comment-scroll" role="region" aria-label="Bình luận nội dung" tabindex="0"><table>
     <thead><tr><th>Bình luận</th><th>Likes</th><th>Ngày</th><th>Sentiment</th><th>Context</th><th>Purchase intent</th></tr></thead>
@@ -98,6 +115,15 @@
   </table></div>
   {% else %}
     <p class="empty-state">Nội dung này chưa có bình luận trong corpus.</p>
+  {% endif %}
+  {% if comment_limit == 'all' and comments_page.total > comments_page.page_size %}
+  <nav class="pagination" aria-label="Phân trang bình luận">
+    {% if comments_page.page > 1 %}<a class="outline-button" href="?page={{ comments_page.page|add:'-1' }}&amp;comment_sort={{ comment_sort }}&amp;comment_limit={{ comment_limit }}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang trước</a>{% endif %}
+    <span>Tất cả bình luận qua các trang, 50 dòng/trang.</span>
+    {% if comments_page.page < comment_total_pages %}<a class="outline-button" href="?page={{ comments_page.page|add:'1' }}&amp;comment_sort={{ comment_sort }}&amp;comment_limit={{ comment_limit }}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang sau</a>{% endif %}
+  </nav>
+  {% elif comment_limit != 'all' %}
+  <p class="table-note muted">Đang hiển thị Top {{ comment_limit }} theo thứ tự đã chọn.</p>
   {% endif %}
 </section>
 {% endblock %}

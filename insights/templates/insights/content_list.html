@@ -31,6 +31,24 @@
       <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="m20 20-4.4-4.4m1.4-5.1a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z"/></svg>
       <span class="screen-reader-text">Tìm kiếm</span>
     </button>
+    <label class="select-control" for="content-sort"><span>Sắp xếp</span>
+      <select id="content-sort" name="sort">
+        <option value="views_desc"{% if content_sort == 'views_desc' %} selected{% endif %}>Nhiều view nhất</option>
+        <option value="views_asc"{% if content_sort == 'views_asc' %} selected{% endif %}>Ít view nhất</option>
+        <option value="comments_desc"{% if content_sort == 'comments_desc' %} selected{% endif %}>Nhiều bình luận nhất</option>
+        <option value="comments_asc"{% if content_sort == 'comments_asc' %} selected{% endif %}>Ít bình luận nhất</option>
+        <option value="newest"{% if content_sort == 'newest' %} selected{% endif %}>Nội dung mới nhất</option>
+      </select>
+    </label>
+    <label class="select-control" for="content-limit"><span>Hiển thị</span>
+      <select id="content-limit" name="limit">
+        <option value="all"{% if content_limit == 'all' %} selected{% endif %}>Tất cả</option>
+        <option value="5"{% if content_limit == '5' %} selected{% endif %}>Top 5</option>
+        <option value="10"{% if content_limit == '10' %} selected{% endif %}>Top 10</option>
+        <option value="20"{% if content_limit == '20' %} selected{% endif %}>Top 20</option>
+      </select>
+    </label>
+    <button class="filter-apply-button" type="submit">Áp dụng</button>
     {% if search_query %}<a class="outline-button" href="{% url 'channel_content' channel.channel_id source_type %}{% if run_id %}?run_id={{ run_id|urlencode }}{% endif %}">Xóa lọc</a>{% endif %}
   </form>
   {% if content_page.items %}
@@ -59,11 +77,11 @@
       {% endfor %}
       </tbody>
     </table></div>
-    <nav class="pagination" aria-label="Phân trang nội dung">
-      {% if content_page.page > 1 %}<a class="outline-button" href="?page={{ content_page.page|add:'-1' }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang trước</a>{% endif %}
-      <span>Hiển thị tối đa {{ content_page.page_size }} dòng/trang; cuộn bảng để xem đầy đủ trang hiện tại.</span>
-      {% if content_page.page < total_pages %}<a class="outline-button" href="?page={{ content_page.page|add:'1' }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang sau</a>{% endif %}
-    </nav>
+    {% if content_limit == 'all' %}<nav class="pagination" aria-label="Phân trang nội dung">
+      {% if content_page.page > 1 %}<a class="outline-button" href="?page={{ content_page.page|add:'-1' }}&amp;sort={{ content_sort }}&amp;limit={{ content_limit }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang trước</a>{% endif %}
+      <span>Tất cả nội dung qua các trang, 50 dòng/trang.</span>
+      {% if content_page.page < total_pages %}<a class="outline-button" href="?page={{ content_page.page|add:'1' }}&amp;sort={{ content_sort }}&amp;limit={{ content_limit }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang sau</a>{% endif %}
+    </nav>{% else %}<p class="table-note muted">Đang hiển thị Top {{ content_limit }} theo thứ tự đã chọn.</p>{% endif %}
   {% else %}
     <p class="empty-state">{% if search_query %}Không tìm thấy {{ content_page.source_name|lower }} khớp với “{{ search_query }}”.{% else %}Chưa có {{ content_page.source_name|lower }} cho kênh này.{% endif %}</p>
   {% endif %}
