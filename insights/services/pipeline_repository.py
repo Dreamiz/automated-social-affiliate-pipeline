@@ -495,7 +495,7 @@ def fetch_channel_page(
             "POS": "Tích cực",
             "NEG": "Tiêu cực",
             "NEU": "Trung lập/thông tin",
-        }.get(item["final_label"], "Chờ NLP")
+        }.get(item["final_label"], "Đang phân tích")
     return {
         "available": True,
         "items": rows,
@@ -561,7 +561,7 @@ def fetch_channel(channel_id: str, run_id: str | None) -> dict[str, Any] | None:
         ),
     )
     row["label_display"] = {"POS": "Tích cực", "NEG": "Tiêu cực", "NEU": "Trung lập/thông tin"}.get(
-        row["final_label"], "Chờ NLP"
+        row["final_label"], "Đang phân tích"
     )
     return row
 
@@ -667,7 +667,7 @@ def fetch_content_page(
     _normalise_rows(rows, ("duration", "view_count", "like_count", "comment_count"))
     for item in rows:
         item["label_display"] = {"POS": "Tích cực", "NEG": "Tiêu cực", "NEU": "Trung lập/thông tin"}.get(
-            item["final_label"], "Chưa có NLP"
+            item["final_label"], "Đang phân tích"
         )
     return {
         "available": True,
@@ -765,7 +765,7 @@ def fetch_content_comments(
         item["intent_score"] = 0
         item["affiliate_eligible"] = False
         item["label_display"] = {"POS": "Tích cực", "NEG": "Tiêu cực", "NEU": "Trung lập/thông tin"}.get(
-            item["final_label"], "Chưa có NLP"
+            item["final_label"], "Đang phân tích"
         )
     return {
         "available": True,

@@ -317,7 +317,7 @@ class DashboardViewTests(TestCase):
             "video_count": 1,
             "short_count": 0,
             "final_label": "",
-            "label_display": "Chờ NLP",
+            "label_display": "Đang phân tích",
             "category": "technology",
             "intent_signal_count": 0,
             "affiliate_ready_count": 0,
@@ -337,7 +337,7 @@ class DashboardViewTests(TestCase):
                 "comment_count": 3,
                 "published_at": None,
                 "final_label": "",
-                "label_display": "Chưa có NLP",
+                "label_display": "Đang phân tích",
             }],
         }
 
