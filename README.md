@@ -970,6 +970,10 @@ python run_comments_by_channel.py
 python run_test_pipeline.py
 python manage.py process_purchase_intent
 
+# Trích 200 bình luận raw mới để gán nhãn độc lập (150 random + 50 challenge).
+# Không chạy model, không ghi DB và không dùng file này để train/tune.
+python build_raw_comment_evaluation_sample.py --since 2026-11-30T05:00:00+07:00
+
 # Huấn luyện/đánh giá model
 python train_phobert_sentiment.py
 python train_qwen_lora_sentiment.py

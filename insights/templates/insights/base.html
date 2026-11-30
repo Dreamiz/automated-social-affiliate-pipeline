@@ -40,10 +40,14 @@
           {% csrf_token %}<button type="submit">Đăng xuất</button>
         </form>
       {% endif %}
-      <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="Chuyển sang giao diện tối" title="Chuyển giao diện sáng/tối">
-        <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M12 3v2m0 14v2M3 12h2m14 0h2m-3.64-5.36 1.41-1.41M5.22 18.78l1.41-1.41m0-10.14L5.22 5.82m13.56 12.96-1.41-1.41M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg>
-        <span class="screen-reader-text">Đổi giao diện</span>
-      </button>
+      <div class="theme-radio" role="radiogroup" aria-label="Chọn giao diện">
+        <button class="theme-radio-option" type="button" data-theme-choice="light" role="radio" aria-checked="true" aria-label="Giao diện sáng" title="Giao diện sáng">
+          <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M12 3v2m0 14v2M3 12h2m14 0h2m-3.64-5.36 1.41-1.41M5.22 18.78l1.41-1.41m0-10.14L5.22 5.82m13.56 12.96-1.41-1.41M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg>
+        </button>
+        <button class="theme-radio-option" type="button" data-theme-choice="dark" role="radio" aria-checked="false" aria-label="Giao diện tối" title="Giao diện tối">
+          <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M20.2 15.5A8.5 8.5 0 0 1 8.5 3.8 8.5 8.5 0 1 0 20.2 15.5Z"/></svg>
+        </button>
+      </div>
     </nav>
   </header>
   <main class="page-shell">{% block content %}{% endblock %}</main>
@@ -57,21 +61,19 @@
       });
 
       const key = 'social-affiliate-theme';
-      const toggle = document.getElementById('theme-toggle');
+      const choices = Array.from(document.querySelectorAll('[data-theme-choice]'));
       const setTheme = (theme) => {
         document.documentElement.dataset.theme = theme;
-        if (!toggle) return;
-        const dark = theme === 'dark';
-        toggle.setAttribute('aria-pressed', String(dark));
-        toggle.setAttribute('aria-label', dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối');
-        toggle.title = toggle.getAttribute('aria-label');
+        choices.forEach((choice) => {
+          choice.setAttribute('aria-checked', String(choice.dataset.themeChoice === theme));
+        });
       };
       setTheme(document.documentElement.dataset.theme || 'light');
-      toggle?.addEventListener('click', () => {
-        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      choices.forEach((choice) => choice.addEventListener('click', () => {
+        const next = choice.dataset.themeChoice === 'dark' ? 'dark' : 'light';
         try { window.localStorage.setItem(key, next); } catch (_) { /* Privacy mode: keep this tab only. */ }
         setTheme(next);
-      });
+      }));
     })();
   </script>
   {% block scripts %}{% endblock %}

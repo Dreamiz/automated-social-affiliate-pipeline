@@ -37,19 +37,9 @@ body {
   letter-spacing: -.02em;
 }
 
-#branding h1 a::before {
-  background: #e62117;
-  border-radius: 8px;
-  color: #ffffff;
-  content: "▶";
-  display: inline-grid;
-  font-size: .72rem;
-  height: 28px;
-  margin-right: .6rem;
-  place-items: center;
-  vertical-align: middle;
-  width: 35px;
-}
+#branding h1 a { align-items: center; display: inline-flex; gap: .6rem; }
+.admin-brand-mark { align-items: end; background: #d83b2b; border-radius: 0; color: #fff; display: inline-flex; height: 30px; justify-content: center; padding: 0 5px 5px; width: 36px; }
+.admin-brand-mark svg { fill: currentColor; height: 21px; width: 26px; }
 
 #user-tools {
   align-items: center;
@@ -148,22 +138,11 @@ a.button:hover {
   }
 }
 
-.admin-theme-toggle {
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, .72);
-  border-radius: 8px;
-  color: #ffffff;
-  cursor: pointer;
-  font: inherit;
-  font-weight: 800;
-  line-height: 1;
-  min-height: 34px;
-  min-width: 34px;
-}
-
-.admin-theme-toggle:hover {
-  background: rgba(255, 255, 255, .12);
-}
+.admin-theme-radio { align-items: center; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); border-radius: 999px; display: inline-flex; gap: 2px; padding: 3px; }
+.admin-theme-radio button { background: transparent; border: 0; border-radius: 999px; color: #fff; cursor: pointer; font-size: .95rem; height: 28px; line-height: 1; padding: 0; width: 28px; }
+.admin-theme-radio button[aria-checked="true"] { background: #fff; color: #b42318; }
+#user-tools .theme-toggle { display: none; }
+.admin-site-footer { border-top: 1px solid var(--hairline-color); color: var(--body-fg); margin-top: 2rem; padding: 1.1rem 24px; text-align: center; }
 
 html[data-theme="dark"] {
   color-scheme: dark;

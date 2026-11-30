@@ -6,6 +6,22 @@
 > kiểm chứng được từ source, cấu hình và artefact hiện có**; không xem
 > pseudo-label hoặc suy luận của mô hình là nhãn người (ground truth).
 
+### Cập nhật vận hành 30/11/2026
+
+- Đã chạy lại comment worker với phạm vi các kênh VN dashboard-eligible còn
+  content chưa `backfill_completed`: worker chọn 22 kênh còn dở, dùng 470 units
+  bổ sung (sổ comments từ 202 lên 672/5.000) và kết thúc có kiểm soát. Các
+  trường hợp `commentsDisabled`/`videoNotFound` được checkpoint terminal để
+  không gọi lặp lại.
+- Đã tạo tập **200 raw comments** độc lập từ dữ liệu mới của lượt đó:
+  150 random + 50 challenge, seed `20261130`, tại
+  `outputs/evaluation/evaluation_raw_200_annotation.csv`. File chưa có dự đoán
+  và chỉ chờ nhãn gold; tuyệt đối không train/tune rules từ file này.
+- Đã bổ sung `build_raw_comment_evaluation_sample.py` để tái lập phép trích
+  mẫu read-only theo cutoff; script không nạp model và không sửa PostgreSQL.
+- Giao diện admin/dashboard đang có bản source mới: logo biểu đồ, footer và
+  radio sáng/tối thống nhất; cần xác minh bản Render sau khi deploy commit.
+
 ## 1. Tóm tắt hiện trạng
 
 | Hạng mục | Trạng thái | Bằng chứng / ghi chú |

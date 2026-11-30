@@ -23,35 +23,35 @@
 {% endblock %}
 
 {% block branding %}
-  <h1 id="site-name"><a href="{% url 'admin:index' %}">Social Affiliate Insights</a></h1>
+  <h1 id="site-name"><a href="{% url 'admin:index' %}"><span class="admin-brand-mark" aria-hidden="true"><svg viewBox="0 0 48 40" focusable="false"><path d="M3 34h6V28H3zm10 0h6V23h-6zm10 0h6V17h-6zm10 0h6V10h-6zm10 0h5V3h-5z"/></svg></span>Social Affiliate Insights</a></h1>
 {% endblock %}
 
 {% block userlinks %}
-  <button class="admin-theme-toggle" id="admin-theme-toggle" type="button" aria-pressed="false" aria-label="Chuyển sang giao diện tối">◐</button>
+  <div class="admin-theme-radio" role="radiogroup" aria-label="Chọn giao diện">
+    <button type="button" data-admin-theme-choice="light" role="radio" aria-checked="true" aria-label="Giao diện sáng" title="Giao diện sáng">☀</button>
+    <button type="button" data-admin-theme-choice="dark" role="radio" aria-checked="false" aria-label="Giao diện tối" title="Giao diện tối">☾</button>
+  </div>
   <a class="admin-dashboard-return" href="{% url 'dashboard' %}">Về dashboard</a>
   {{ block.super }}
 {% endblock %}
 
 {% block footer %}
   {{ block.super }}
+  <div class="admin-site-footer">Copyright ©2026 Social Affiliate Insights</div>
   <script>
     (() => {
       const key = 'social-affiliate-theme';
-      const toggle = document.getElementById('admin-theme-toggle');
+      const choices = Array.from(document.querySelectorAll('[data-admin-theme-choice]'));
       const setTheme = (theme) => {
         document.documentElement.dataset.theme = theme;
-        if (toggle) {
-          const dark = theme === 'dark';
-          toggle.setAttribute('aria-pressed', String(dark));
-          toggle.setAttribute('aria-label', dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối');
-        }
+        choices.forEach((choice) => choice.setAttribute('aria-checked', String(choice.dataset.adminThemeChoice === theme)));
       };
       setTheme(document.documentElement.dataset.theme || 'light');
-      toggle?.addEventListener('click', () => {
-        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      choices.forEach((choice) => choice.addEventListener('click', () => {
+        const next = choice.dataset.adminThemeChoice === 'dark' ? 'dark' : 'light';
         try { window.localStorage.setItem(key, next); } catch (_) { /* Keep setting for this page. */ }
         setTheme(next);
-      });
+      }));
     })();
   </script>
 {% endblock %}

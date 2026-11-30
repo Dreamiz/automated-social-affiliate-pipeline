@@ -58,7 +58,7 @@ class DashboardViewTests(TestCase):
         body = response.content.decode()
         assert 'type="password"' in body
         assert "data-password-toggle" in body
-        assert "theme-toggle" in body
+        assert "theme-radio" in body
 
     def test_private_pages_and_login_are_not_cached_in_browser_history(self):
         dashboard = self.client.get(reverse("dashboard"))
@@ -239,7 +239,8 @@ class DashboardViewTests(TestCase):
         body = response.content.decode()
         assert "admin-theme.css" in body
         assert "Về dashboard" in body
-        assert "admin-theme-toggle" in body
+        assert "admin-theme-radio" in body
+        assert "Copyright ©2026 Social Affiliate Insights" in body
 
     def test_catalog_displays_access_trade_product_metadata_safely(self):
         AffiliateProduct.objects.create(
