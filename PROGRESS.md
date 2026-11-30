@@ -93,7 +93,7 @@ host gần nhất; chưa được xem là đã xử lý:
 | Đăng nhập và lỗi bảo mật undo/redo | ❌ **Chưa xác định nguyên nhân, chưa khắc phục** | Tái hiện trên host, kiểm tra response đăng nhập, CSRF/session cookie và log Render; không đánh dấu hoàn tất chỉ vì local chạy được. |
 | Biểu tượng mắt ở ô mật khẩu | ✅ Đã thêm trong source | Mặc định vẫn che, chỉ đổi `type` ở trình duyệt và không ghi mật khẩu vào log; cần xác nhận sau Render deploy. |
 | Chế độ sáng/tối | ✅ Đã thêm trong source | Theme được lưu trong `localStorage`, áp dụng cho dashboard và Django Admin; cần kiểm tra trực quan public host. |
-| Biểu tượng kính lúp ở thanh tìm kiếm | ✅ Đã thêm trong source | Icon nằm trong input trên Channel/Video/Short list; cần kiểm tra responsive sau Render deploy. |
+| Biểu tượng kính lúp ở thanh tìm kiếm | ✅ Đã cập nhật trong source | Icon bên trái mô tả ô nhập; nút gửi biểu mẫu là kính lúp riêng ở cuối thanh trên Channel/Video/Short list. Cần kiểm tra responsive sau Render deploy. |
 
 ## 2. Các kết quả đã đo được
 
@@ -190,6 +190,13 @@ không phải quota được ghi log và không làm giả kết quả. 51 units
 - Có search tự áp dụng theo từ khóa, filter cả bảng kênh và số liệu tổng hợp.
 - Channel, Video và Short có thumbnail thật; drill-down nội dung hiển thị số
   liệu, biểu đồ và bình luận.
+- Dashboard đã tách rõ số Video/Short và số bình luận của từng nguồn, thay cho
+  một tổng nội dung khó diễn giải; tên Channel và tiêu đề Video/Short mở trực
+  tiếp đúng nội dung trên YouTube, còn liên kết **Phân tích** giữ drill-down nội
+  bộ.
+- Quy ước hiển thị đã thống nhất: POS = phản hồi tích cực, NEG = phản hồi tiêu
+  cực, NEU = trung lập/thông tin; sarcasm và mixed_sentiment là cờ ngữ cảnh độc
+  lập, không phải nhãn thay thế ba nhãn sentiment.
 - Source dashboard có theme sáng/tối, icon tìm kiếm và nút hiện/che mật khẩu;
   các thay đổi này chưa được xác nhận ở bản public Render tại thời điểm cập
   nhật tài liệu.
