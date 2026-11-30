@@ -52,14 +52,14 @@ body {
   background: #ffffff;
   border: 1px solid rgba(255, 255, 255, .82);
   border-radius: 8px;
-  color: #b42318;
+  color: #b42318 !important;
   font-weight: 800;
   padding: .48rem .72rem;
 }
 
 #user-tools .admin-dashboard-return:hover {
   background: #fff0ee;
-  color: #8e1d15;
+  color: #8e1d15 !important;
 }
 
 #content {

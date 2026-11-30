@@ -132,7 +132,7 @@
   -webkit-text-fill-color: var(--ink);
   caret-color: var(--ink);
 }
-.password-toggle { top: 50%; transform: translateY(-50%); }
+.password-toggle { top: auto; transform: none; }
 
 .detail-stat-grid.detail-stat-grid-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 
