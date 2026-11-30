@@ -33,4 +33,6 @@ services:
           name: social-affiliate-postgres
           property: connectionString
       - key: WEB_CONCURRENCY
-        value: "2"
+        # Free instances have a small memory ceiling. A single worker keeps
+        # deploys stable while the dashboard serves read-only analytics pages.
+        value: "1"
