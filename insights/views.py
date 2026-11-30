@@ -100,10 +100,10 @@ def _requested_search(request) -> str:
 
 
 def _requested_channel_filters(request) -> tuple[str, ...]:
-    """Read checkbox choices while keeping the current content-only view by default."""
+    """Read the compact filter picker while keeping the content view by default."""
     raw_values = [str(value).lower() for value in request.GET.getlist("has")]
     selected = {value for value in raw_values if value in CHANNEL_FILTER_OPTIONS}
-    if not raw_values:
+    if not selected:
         selected = set(DEFAULT_CHANNEL_FILTERS)
     return tuple(value for value in ("video", "short", "empty", "comments") if value in selected)
 

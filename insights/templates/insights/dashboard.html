@@ -47,23 +47,18 @@
       <input id="channel-search" name="q" type="search" value="{{ search_query }}" placeholder="Tên hoặc Channel ID" maxlength="100" autocomplete="off" aria-autocomplete="list" aria-controls="channel-suggestions" aria-expanded="false">
       <span id="channel-suggestions" class="search-suggestions" role="listbox" aria-label="Gợi ý kênh" hidden></span>
     </span>
-    <details class="channel-filter-menu">
-      <summary>
-        <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M4 7h10m3 0h3M4 17h3m3 0h10M14 4v6m-7 4v6"/><circle cx="14" cy="7" r="2"/><circle cx="7" cy="17" r="2"/></svg>
-        Bộ lọc
-        <span class="filter-count">{{ channel_filters|length }}</span>
-      </summary>
-      <div class="filter-popover">
-        <p>Chọn điều kiện hiển thị</p>
-        <fieldset class="channel-filter-set">
-          <label><input type="checkbox" name="has" value="video"{% if 'video' in channel_filters %} checked{% endif %}> Có Video</label>
-          <label><input type="checkbox" name="has" value="short"{% if 'short' in channel_filters %} checked{% endif %}> Có Short</label>
-          <label><input type="checkbox" name="has" value="empty"{% if 'empty' in channel_filters %} checked{% endif %}> Không có nội dung</label>
-          <label><input type="checkbox" name="has" value="comments"{% if 'comments' in channel_filters %} checked{% endif %}> Có bình luận</label>
-        </fieldset>
-        <button class="filter-apply-button" type="submit">Áp dụng</button>
-      </div>
-    </details>
+    <label class="select-control channel-filter-select" for="channel-filter">
+      <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M4 7h10m3 0h3M4 17h3m3 0h10M14 4v6m-7 4v6"/><circle cx="14" cy="7" r="2"/><circle cx="7" cy="17" r="2"/></svg>
+      <span>Bộ lọc</span>
+      <select id="channel-filter" name="has">
+        <option value=""{% if 'video' in channel_filters and 'short' in channel_filters %} selected{% endif %}>Có Video hoặc Short</option>
+        <option value="video"{% if channel_filters|length == 1 and 'video' in channel_filters %} selected{% endif %}>Có Video</option>
+        <option value="short"{% if channel_filters|length == 1 and 'short' in channel_filters %} selected{% endif %}>Có Short</option>
+        <option value="comments"{% if channel_filters|length == 1 and 'comments' in channel_filters %} selected{% endif %}>Có bình luận</option>
+        <option value="empty"{% if channel_filters|length == 1 and 'empty' in channel_filters %} selected{% endif %}>Không có nội dung</option>
+      </select>
+    </label>
+    <button class="filter-apply-button" type="submit">Áp dụng</button>
     <button class="search-button search-icon-button" type="submit" aria-label="Tìm kiếm kênh" title="Tìm kiếm kênh">
       <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="m20 20-4.4-4.4m1.4-5.1a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z"/></svg>
       <span class="screen-reader-text">Tìm kiếm</span>
