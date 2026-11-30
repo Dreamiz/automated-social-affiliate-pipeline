@@ -154,7 +154,7 @@ class DashboardViewTests(TestCase):
         assert "Bình luận Video" in body
         assert "Bình luận Short" in body
         assert "Phân tích kênh" in body
-        assert 'id="channel-filter" name="has"' in body
+        assert 'name="has" value="all"' in body
         assert "Cập nhật catalog" not in body
         assert fetch_channel_page.call_args.kwargs["search"] == "Kênh kiểm thử"
         assert fetch_channel_page.call_args.kwargs["filters"] == ("video", "short")

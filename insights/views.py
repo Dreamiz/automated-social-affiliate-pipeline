@@ -39,7 +39,7 @@ from .services.recommendations import rank_products
 DEFAULT_COUNTRY = "VN"
 CONTENT_PAGE_SIZE = 50
 DEFAULT_CHANNEL_FILTERS = ("video", "short")
-CHANNEL_FILTER_OPTIONS = frozenset(("video", "short", "empty", "comments"))
+CHANNEL_FILTER_OPTIONS = frozenset(("all", "video", "short", "empty", "comments"))
 CONTENT_SORT_OPTIONS = frozenset(("newest", "views_desc", "views_asc", "comments_desc", "comments_asc"))
 COMMENT_SORT_OPTIONS = frozenset(("newest", "likes_desc"))
 DISPLAY_LIMIT_OPTIONS = frozenset(("all", "5", "10", "20"))
@@ -103,6 +103,8 @@ def _requested_channel_filters(request) -> tuple[str, ...]:
     """Read the compact filter picker while keeping the content view by default."""
     raw_values = [str(value).lower() for value in request.GET.getlist("has")]
     selected = {value for value in raw_values if value in CHANNEL_FILTER_OPTIONS}
+    if "all" in selected:
+        return ()
     if not selected:
         selected = set(DEFAULT_CHANNEL_FILTERS)
     return tuple(value for value in ("video", "short", "empty", "comments") if value in selected)
