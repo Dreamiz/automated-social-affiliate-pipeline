@@ -286,6 +286,12 @@ def dashboard(request):
     run_id = request.GET.get("run_id") or (overview or {}).get("run_id")
     search_query = _requested_search(request)
     scope = fetch_corpus_scope(DEFAULT_COUNTRY, search=search_query)
+    content_count = scope["video_count"] + scope["short_count"]
+    scope["content_count"] = content_count
+    scope["video_share"] = round((scope["video_count"] / content_count) * 100, 1) if content_count else 0
+    scope["short_share"] = round((scope["short_count"] / content_count) * 100, 1) if content_count else 0
+    scope.setdefault("video_comment_count", 0)
+    scope.setdefault("short_comment_count", 0)
     matching_channel_ids = fetch_matching_channel_ids(
         DEFAULT_COUNTRY,
         search=search_query,

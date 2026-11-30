@@ -11,7 +11,6 @@
   <div>
     <p class="eyebrow">{{ content_page.source_name|upper }} LIST</p>
     <h1>{{ content_page.source_name }} của {{ channel.name }}</h1>
-    <p class="hero-copy">Nhấn vào tiêu đề để mở trang phân tích chi tiết. Bảng có thanh cuộn riêng và phân trang để không làm trang kênh quá dài.</p>
   </div>
   <a class="outline-button" href="{% url 'channel_detail' channel.channel_id %}">Về kênh</a>
 </section>
@@ -28,7 +27,10 @@
       <svg class="search-input-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="m20 20-4.4-4.4m1.4-5.1a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z"/></svg>
       <input id="content-search" name="q" type="search" value="{{ search_query }}" placeholder="Tiêu đề hoặc Video ID" maxlength="100">
     </span>
-    <button class="search-button" type="submit">Tìm kiếm</button>
+    <button class="search-button search-icon-button" type="submit" aria-label="Tìm kiếm {{ content_page.source_name|lower }}" title="Tìm kiếm">
+      <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="m20 20-4.4-4.4m1.4-5.1a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z"/></svg>
+      <span class="screen-reader-text">Tìm kiếm</span>
+    </button>
     {% if search_query %}<a class="outline-button" href="{% url 'channel_content' channel.channel_id source_type %}{% if run_id %}?run_id={{ run_id|urlencode }}{% endif %}">Xóa lọc</a>{% endif %}
   </form>
   {% if content_page.items %}
@@ -43,8 +45,8 @@
                 <img src="https://i.ytimg.com/vi/{{ item.video_id }}/hqdefault.jpg" alt="" loading="lazy" width="160" height="90" referrerpolicy="no-referrer" onerror="this.closest('.content-thumbnail').remove()">
               </span>
               <div>
-                <a class="content-link" href="{% url 'content_detail' source_type item.video_id %}">{{ item.title }}</a>
-                {% if item.category %}<small>{{ item.category }}</small>{% endif %}
+                <a class="content-link external-youtube-link" href="{% if source_type == 'short' %}https://www.youtube.com/shorts/{{ item.video_id }}{% else %}https://www.youtube.com/watch?v={{ item.video_id }}{% endif %}" target="_blank" rel="noopener noreferrer">{{ item.title }} <span aria-hidden="true">↗</span></a>
+                <a class="content-analysis-link" href="{% url 'content_detail' source_type item.video_id %}">Phân tích</a>
               </div>
             </div>
           </td>

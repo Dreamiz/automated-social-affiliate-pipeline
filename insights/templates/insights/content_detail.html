@@ -14,8 +14,7 @@
 <section class="hero compact content-hero">
   <div>
     <p class="eyebrow">{{ source_type|upper }} DETAIL</p>
-    <h1>{{ content.title }}</h1>
-    <p class="hero-copy">{% if channel %}{{ channel.name }} · {% endif %}{% if content.category %}{{ content.category }} · {% endif %}Mở rộng từ dữ liệu nguồn, không suy diễn từ tổng số kênh.</p>
+    <h1><a class="external-youtube-link" href="{% if source_type == 'short' %}https://www.youtube.com/shorts/{{ content.video_id }}{% else %}https://www.youtube.com/watch?v={{ content.video_id }}{% endif %}" target="_blank" rel="noopener noreferrer">{{ content.title }} <span aria-hidden="true">↗</span></a></h1>
   </div>
   <div class="content-hero-actions">
     <span class="content-thumbnail content-hero-thumbnail">
@@ -52,7 +51,6 @@
   <article class="panel recommendation-panel">
     <p class="eyebrow">RAG CATALOG RETRIEVAL</p>
     <h2>Gợi ý sản phẩm phù hợp</h2>
-    <p class="muted">RAG truy xuất sản phẩm từ catalog theo title, description và category; purchase intent quyết định có nên ưu tiên gắn link hay không.</p>
     {% if recommendations %}
       <div class="recommendation-stack">
       {% for recommendation in recommendations %}
@@ -73,7 +71,6 @@
     <p class="eyebrow">TRACEABILITY</p>
     <h2>Nhãn và logic</h2>
     {% if run_id %}<p>Biểu đồ sentiment đọc từ NLP run <code>{{ run_id }}</code>.</p>{% else %}<p>Chưa có NLP run completed để nối nhãn vào bình luận.</p>{% endif %}
-    <p>Final sentiment: POS/NEU/NEG. Sarcasm và mixed sentiment là cờ ngữ cảnh; purchase intent chỉ gợi ý link khi có tín hiệu mua rõ ràng và không cần review.</p>
   </article>
 </section>
 

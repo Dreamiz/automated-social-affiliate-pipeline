@@ -102,6 +102,8 @@ class DashboardViewTests(TestCase):
             "video_count": 2,
             "short_count": 3,
             "comment_count": 5,
+            "video_comment_count": 3,
+            "short_comment_count": 2,
         }
         fetch_channel_page.return_value = {
             "available": True,
@@ -118,6 +120,8 @@ class DashboardViewTests(TestCase):
                 "video_count": 2,
                 "short_count": 3,
                 "comment_count": 5,
+                "video_comment_count": 3,
+                "short_comment_count": 2,
                 "final_label": "POS",
                 "label_display": "Tích cực",
                 "labelled_comment_count": 5,
@@ -131,6 +135,10 @@ class DashboardViewTests(TestCase):
         assert response.status_code == 200
         body = response.content.decode()
         assert "Kênh kiểm thử" in body
+        assert "3 bình luận" in body
+        assert "2 bình luận" in body
+        assert "content-scope-card" in body
+        assert "https://www.youtube.com/channel/UC-test" in body
         assert "https://example.test/channel-thumbnail.jpg" in body
         assert reverse("channel_content", args=["UC-test", "video"]) in body
         assert "Intent / affiliate" in body
@@ -308,6 +316,7 @@ class DashboardViewTests(TestCase):
         assert "scroll-table" in body
         assert "paginated-table-wrap" in body
         assert "insights/pagination.css" in body
+        assert "https://www.youtube.com/watch?v=video-test" in body
         assert reverse("content_detail", args=["video", "video-test"]) in body
         assert "https://i.ytimg.com/vi/video-test/hqdefault.jpg" in body
         assert fetch_content_page.call_args.kwargs["search"] == "Video kiểm thử"

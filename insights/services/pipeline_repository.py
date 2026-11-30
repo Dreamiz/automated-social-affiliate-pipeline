@@ -154,7 +154,13 @@ def fetch_corpus_scope(country: str = "VN", *, search: str = "") -> dict[str, An
                 (SELECT COUNT(*) FROM youtube_shorts short
                  INNER JOIN displayed_channels channel ON channel.channel_id = short.channel_id) AS short_count,
                 (SELECT COUNT(*) FROM youtube_comments comment
-                 INNER JOIN displayed_channels channel ON channel.channel_id = comment.channel_id) AS comment_count
+                 INNER JOIN displayed_channels channel ON channel.channel_id = comment.channel_id) AS comment_count,
+                (SELECT COUNT(*) FROM youtube_comments comment
+                 INNER JOIN displayed_channels channel ON channel.channel_id = comment.channel_id
+                 WHERE LOWER(COALESCE(comment.source_type, '')) = 'video') AS video_comment_count,
+                (SELECT COUNT(*) FROM youtube_comments comment
+                 INNER JOIN displayed_channels channel ON channel.channel_id = comment.channel_id
+                 WHERE LOWER(COALESCE(comment.source_type, '')) = 'short') AS short_comment_count
             """,
             [country, search, search_pattern, search_pattern],
         )
@@ -166,6 +172,8 @@ def fetch_corpus_scope(country: str = "VN", *, search: str = "") -> dict[str, An
             "video_count": 0,
             "short_count": 0,
             "comment_count": 0,
+            "video_comment_count": 0,
+            "short_comment_count": 0,
         }
     row = row or {}
     return {
@@ -175,6 +183,8 @@ def fetch_corpus_scope(country: str = "VN", *, search: str = "") -> dict[str, An
         "video_count": _as_int(row.get("video_count")),
         "short_count": _as_int(row.get("short_count")),
         "comment_count": _as_int(row.get("comment_count")),
+        "video_comment_count": _as_int(row.get("video_comment_count")),
+        "short_comment_count": _as_int(row.get("short_comment_count")),
     }
 
 
@@ -320,7 +330,11 @@ def fetch_channel_page(
                 GROUP BY channel_id
             ),
             comment_counts AS (
-                SELECT channel_id, COUNT(*) AS comment_count
+                SELECT
+                    channel_id,
+                    COUNT(*) AS comment_count,
+                    SUM(CASE WHEN LOWER(COALESCE(source_type, '')) = 'video' THEN 1 ELSE 0 END) AS video_comment_count,
+                    SUM(CASE WHEN LOWER(COALESCE(source_type, '')) = 'short' THEN 1 ELSE 0 END) AS short_comment_count
                 FROM youtube_comments
                 GROUP BY channel_id
             ),
@@ -359,6 +373,8 @@ def fetch_channel_page(
                 COALESCE(video_counts.video_count, 0) AS video_count,
                 COALESCE(short_counts.short_count, 0) AS short_count,
                 COALESCE(comment_counts.comment_count, 0) AS comment_count,
+                COALESCE(comment_counts.video_comment_count, 0) AS video_comment_count,
+                COALESCE(comment_counts.short_comment_count, 0) AS short_comment_count,
                 COALESCE(final_labels.final_label, '') AS final_label,
                 COALESCE(final_labels.labelled_comment_count, 0) AS labelled_comment_count
             FROM youtube_channels channel
@@ -390,6 +406,7 @@ def fetch_channel_page(
         rows,
         (
             "total_views", "subscribers", "video_count", "short_count", "comment_count",
+            "video_comment_count", "short_comment_count",
             "labelled_comment_count",
         ),
     ):
@@ -398,7 +415,7 @@ def fetch_channel_page(
         item["label_display"] = {
             "POS": "Tích cực",
             "NEG": "Tiêu cực",
-            "NEU": "Trung tính",
+            "NEU": "Trung lập/thông tin",
         }.get(item["final_label"], "Chờ NLP")
     return {
         "available": True,
@@ -431,6 +448,12 @@ def fetch_channel(channel_id: str, run_id: str | None) -> dict[str, Any] | None:
                 (SELECT COUNT(*) FROM videos WHERE channel_id = channel.channel_id) AS video_count,
                 (SELECT COUNT(*) FROM youtube_shorts WHERE channel_id = channel.channel_id) AS short_count,
                 (SELECT COUNT(*) FROM youtube_comments WHERE channel_id = channel.channel_id) AS comment_count,
+                (SELECT COUNT(*) FROM youtube_comments
+                 WHERE channel_id = channel.channel_id
+                   AND LOWER(COALESCE(source_type, '')) = 'video') AS video_comment_count,
+                (SELECT COUNT(*) FROM youtube_comments
+                 WHERE channel_id = channel.channel_id
+                   AND LOWER(COALESCE(source_type, '')) = 'short') AS short_comment_count,
                 COALESCE((
                     SELECT final_sentiment
                     FROM sentiment_comment_results result
@@ -454,10 +477,11 @@ def fetch_channel(channel_id: str, run_id: str | None) -> dict[str, Any] | None:
         [row],
         (
             "total_views", "subscribers", "video_count", "short_count", "comment_count",
+            "video_comment_count", "short_comment_count",
             "intent_signal_count", "affiliate_ready_count",
         ),
     )
-    row["label_display"] = {"POS": "Tích cực", "NEG": "Tiêu cực", "NEU": "Trung tính"}.get(
+    row["label_display"] = {"POS": "Tích cực", "NEG": "Tiêu cực", "NEU": "Trung lập/thông tin"}.get(
         row["final_label"], "Chờ NLP"
     )
     return row
@@ -555,7 +579,7 @@ def fetch_content_page(
         }
     _normalise_rows(rows, ("duration", "view_count", "like_count", "comment_count"))
     for item in rows:
-        item["label_display"] = {"POS": "Tích cực", "NEG": "Tiêu cực", "NEU": "Trung tính"}.get(
+        item["label_display"] = {"POS": "Tích cực", "NEG": "Tiêu cực", "NEU": "Trung lập/thông tin"}.get(
             item["final_label"], "Chưa có NLP"
         )
     return {
@@ -636,7 +660,7 @@ def fetch_content_comments(
         item["intent_label"] = ""
         item["intent_score"] = 0
         item["affiliate_eligible"] = False
-        item["label_display"] = {"POS": "Tích cực", "NEG": "Tiêu cực", "NEU": "Trung tính"}.get(
+        item["label_display"] = {"POS": "Tích cực", "NEG": "Tiêu cực", "NEU": "Trung lập/thông tin"}.get(
             item["final_label"], "Chưa có NLP"
         )
     return rows

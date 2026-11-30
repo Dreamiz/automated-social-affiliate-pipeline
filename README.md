@@ -330,6 +330,19 @@ Pipeline hiện tại:
      cấu hình và bằng chứng từng comment. Kết quả mới cũng giữ `video_id` để
      có thể nối sang content-based filtering/affiliate sau này.
 
+### Quy ước nhãn sentiment và cờ ngữ cảnh
+
+Ba nhãn cảm xúc là **một lựa chọn loại trừ nhau**; hai cờ dưới đây là thông tin
+ngữ cảnh độc lập đi kèm nhãn cuối, không phải lớp sentiment thứ tư hoặc thứ năm.
+
+| Thành phần | Định nghĩa vận hành |
+| --- | --- |
+| `POS` — Tích cực | Bình luận thể hiện hài lòng, khen, đồng tình hoặc đánh giá có lợi về nội dung/sản phẩm/dịch vụ. Không suy ra ý định mua chỉ từ nhãn này. |
+| `NEG` — Tiêu cực | Bình luận thể hiện chê, phàn nàn, thất vọng, cảnh báo hoặc đánh giá bất lợi rõ ràng. |
+| `NEU` — Trung lập/thông tin | Câu hỏi, yêu cầu thông tin, mô tả sự kiện hoặc phản hồi không có chiều khen/chê đủ rõ. Câu hỏi có phàn nàn vẫn là `NEG`; câu hỏi có khen rõ vẫn là `POS`. |
+| `sarcasm_flag` | Cách nói, đối lập ngữ cảnh hoặc phóng đại khiến nghĩa bề mặt có thể trái với thái độ thực. Cờ này yêu cầu thận trọng khi diễn giải `POS`/`NEG`, nhưng không tự đổi nhãn. |
+| `mixed_sentiment_flag` | Cùng một bình luận chứa cả ghi nhận tích cực và phê bình/góp ý tiêu cực đáng kể. Nhãn cuối vẫn chọn chiều thái độ trội; cờ giữ lại phần đối nghịch để audit. |
+
 ### Preview 200 câu — không ghi đè kết quả chính thức
 
 Trước khi áp dụng rule/prompt mới cho full batch, chạy preview có giới hạn. Lệnh

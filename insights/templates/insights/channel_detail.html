@@ -8,8 +8,7 @@
 <section class="hero compact">
   <div>
     <p class="eyebrow">CHANNEL PROFILE · {{ channel.country|default:"VN" }}</p>
-    <h1>{{ channel.name }}</h1>
-    <p class="hero-copy">Mở Video hoặc Short để xem lượt xem riêng, phân bố sentiment, bình luận và gợi ý sản phẩm theo dữ liệu thực tế.</p>
+    <h1><a class="external-youtube-link" href="https://www.youtube.com/channel/{{ channel.channel_id }}" target="_blank" rel="noopener noreferrer">{{ channel.name }} <span aria-hidden="true">↗</span></a></h1>
   </div>
   <div class="channel-hero-actions">
     <span class="channel-thumbnail channel-hero-thumbnail{% if not channel.thumbnail_url %} channel-thumbnail-missing{% endif %}" aria-hidden="true">
@@ -19,19 +18,20 @@
   </div>
 </section>
 
-<section class="detail-stat-grid">
+<section class="detail-stat-grid detail-stat-grid-five">
   <article><span>Total views</span><strong>{{ channel.total_views }}</strong></article>
   <article><span>Subscribers</span><strong>{{ channel.subscribers }}</strong></article>
-  <article><span>Raw comments</span><strong>{{ channel.comment_count }}</strong></article>
+  <article><span>Cmt Video</span><strong>{{ channel.video_comment_count }}</strong></article>
+  <article><span>Cmt Short</span><strong>{{ channel.short_comment_count }}</strong></article>
   <article><span>Tín hiệu mua</span><strong>{{ channel.intent_signal_count }}</strong></article>
 </section>
 
 <section class="content-entry-grid">
   <a class="content-entry video-entry" href="{% url 'channel_content' channel.channel_id 'video' %}">
-    <span>Danh sách Video</span><strong>{{ channel.video_count }}</strong><small>Tiêu đề, lượt xem, like, comment và nhãn theo từng Video.</small>
+    <span>Videos</span><strong>{{ channel.video_count }}</strong>
   </a>
   <a class="content-entry short-entry" href="{% url 'channel_content' channel.channel_id 'short' %}">
-    <span>Danh sách Shorts</span><strong>{{ channel.short_count }}</strong><small>Tiêu đề, lượt xem, like, comment và nhãn theo từng Short.</small>
+    <span>Shorts</span><strong>{{ channel.short_count }}</strong>
   </a>
 </section>
 
@@ -40,7 +40,6 @@
     <div>
       <p class="eyebrow">AFFILIATE FIT</p>
       <h2>Gợi ý sản phẩm cho kênh</h2>
-      <p class="muted">RAG truy xuất catalog theo Content Profile. Purchase intent chỉ quyết định mức ưu tiên gắn link, không thay thế độ phù hợp nội dung.</p>
     </div>
   </div>
   {% if recommendations %}
