@@ -395,12 +395,17 @@ def persist_sentiment_analysis_run(
 # ==========================================
 # CÁC HÀM QUẢN LÝ TRẠNG THÁI SỔ CÁI (KÊNH)
 # ==========================================
-def get_channels_to_crawl(country=None, limit=None):
+def get_channels_to_crawl(country=None, limit=None, scope="dashboard"):
     """Lấy các kênh đã được theo dõi cần lấy metadata Video/Shorts.
 
     Discovery kênh là tác vụ độc lập và tốn quota. Luồng ingestion chính chỉ
     dùng những kênh đã có trong sổ cái; khi ``country`` được đặt, chỉ lấy đúng
     các kênh có ``snippet.country`` tương ứng để không tải metadata vô ích.
+    ``scope='dashboard'`` (mặc định) chỉ làm mới các kênh đã có ít nhất một
+    Video/Short. Điều này giữ quota metadata cho tập đang được dashboard và
+    comment worker phục vụ. ``scope='unverified'`` là lượt audit tách riêng
+    cho các kênh chưa từng được kiểm tra nội dung (``crawl_status = NONE``),
+    tránh gắn nhãn "không có nội dung" chỉ vì quota chưa chạy tới.
     ``limit`` tạo một work unit hữu hạn cho metadata để phần comments vẫn có
     quota trong cùng lượt chạy product pipeline.
     """
@@ -415,6 +420,10 @@ def get_channels_to_crawl(country=None, limit=None):
         if limit <= 0:
             raise ValueError("limit must be positive when set")
 
+    resolved_scope = str(scope or "dashboard").strip().lower()
+    if resolved_scope not in {"dashboard", "unverified"}:
+        raise ValueError("scope must be 'dashboard' or 'unverified'")
+
     # 🌟 Mượn 1 connection từ Pool
     conn = db_pool.getconn()
     cursor = None
@@ -422,30 +431,44 @@ def get_channels_to_crawl(country=None, limit=None):
     try:
         cursor = conn.cursor(cursor_factory=RealDictCursor)
 
-        # 🌟 Cập nhật SQL: Thêm logic quét lại kênh IDLE và SUSPENDED dựa vào updated_at
-        query = """
-            SELECT channel_id, name, crawl_status
-            FROM youtube_channels
-            WHERE crawl_status IN ('NONE', 'PENDING')
-               OR (crawl_status = 'IDLE' AND updated_at < NOW() - INTERVAL '30 days')
-               OR (crawl_status = 'SUSPENDED' AND updated_at < NOW() - INTERVAL '90 days')
-        """
+        country_predicate = ""
         params = []
         if country:
-            query = """
-                SELECT channel_id, name, crawl_status
-                FROM youtube_channels
-                WHERE UPPER(COALESCE(country, '')) = UPPER(%s)
-                  AND (
-                      crawl_status IN ('NONE', 'PENDING')
-                      OR (crawl_status = 'IDLE' AND updated_at < NOW() - INTERVAL '30 days')
-                      OR (crawl_status = 'SUSPENDED' AND updated_at < NOW() - INTERVAL '90 days')
-                  )
-                ORDER BY crawl_status = 'NONE' DESC, updated_at ASC, channel_id;
-            """
+            country_predicate = "AND UPPER(COALESCE(c.country, '')) = UPPER(%s)"
             params.append(country)
+
+        if resolved_scope == "dashboard":
+            query = f"""
+                SELECT c.channel_id, c.name, c.crawl_status
+                FROM youtube_channels c
+                WHERE (
+                    EXISTS (SELECT 1 FROM videos v WHERE v.channel_id = c.channel_id)
+                    OR EXISTS (
+                        SELECT 1 FROM youtube_shorts s
+                        WHERE s.channel_id = c.channel_id
+                    )
+                )
+                  {country_predicate}
+                  AND (
+                      c.crawl_status = 'PENDING'
+                      OR (c.crawl_status = 'IDLE' AND c.updated_at < NOW() - INTERVAL '30 days')
+                      OR (c.crawl_status = 'SUSPENDED' AND c.updated_at < NOW() - INTERVAL '90 days')
+                  )
+                ORDER BY c.crawl_status = 'PENDING' DESC, c.updated_at ASC, c.channel_id;
+            """
         else:
-            query += " ORDER BY crawl_status = 'NONE' DESC, updated_at ASC, channel_id;"
+            query = f"""
+                SELECT c.channel_id, c.name, c.crawl_status
+                FROM youtube_channels c
+                WHERE c.crawl_status = 'NONE'
+                  {country_predicate}
+                  AND NOT EXISTS (SELECT 1 FROM videos v WHERE v.channel_id = c.channel_id)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM youtube_shorts s
+                      WHERE s.channel_id = c.channel_id
+                  )
+                ORDER BY c.updated_at ASC, c.channel_id;
+            """
         if limit is not None:
             query = query.rstrip().rstrip(";") + " LIMIT %s;"
             params.append(limit)

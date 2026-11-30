@@ -235,6 +235,25 @@ venv\Scripts\python.exe scripts\sync_render_channel_thumbnails.py --country VN
 Remove-Item Env:DATABASE_URL
 ```
 
+Metadata Video/Short mặc định chỉ ưu tiên kênh VN đã có ít nhất một nội dung
+đang hiển thị trên dashboard. Điều này không có nghĩa các kênh còn lại đã
+không có nội dung: chúng đang là **chưa xác minh** khi `crawl_status = NONE`.
+Sau khi nhóm dashboard đã được ưu tiên, audit nhóm đó bằng entry point riêng:
+
+```powershell
+$env:METADATA_CHANNELS_PER_RUN=10
+python audit_unverified_channels.py
+```
+
+Kênh trả về uploads playlist rỗng được lưu trạng thái `EMPTY`; lỗi API hoặc
+quota dừng giữa chừng vẫn giữ `NONE`, nên hai trường hợp không bị lẫn.
+
+Comment worker chỉ chọn các Video/Short chưa có state hoàn tất và ưu tiên nội
+dung có lượt xem cao trong từng kênh. Mỗi lượt vẫn bị chặn bởi
+`COMMENTS_PER_VIDEO` và `MAX_COMMENTS_PER_CHANNEL`, nên tổng comment hiển thị
+trên YouTube không đồng nghĩa toàn bộ comment đã nằm trong PostgreSQL ngay ở
+lượt đầu; crawl state sẽ tiếp tục từ `next_page_token` ở các lượt sau.
+
 ### Luồng 2 — Chạy pipeline NLP
 
 ```powershell
@@ -860,6 +879,7 @@ chính thức: [Django trên Render](https://render.com/docs/deploy-django) và
 |---|---|
 | `channel_discovery.py` | Discovery channel theo keyword, độc lập và có ý thức quota. |
 | `video_short_ingestion.py` | Lấy metadata Video/Short từ kênh đã lưu; không discovery. |
+| `audit_unverified_channels.py` | Audit tách riêng Channel VN chưa từng crawl để phân biệt chưa đến lượt với Channel thực sự không có nội dung. |
 | `run_comments_by_channel.py` | Crawl comment của kênh VN, có crawl state và giới hạn quota. |
 | `quota_budget.py` | Sổ quota PostgreSQL chia 50/50 metadata/comment; discovery cần budget riêng. |
 | `scripts/bootstrap_render_corpus.py` | Upsert corpus theo `snippet.country` từ local Postgres lên database Render, không crawl lại. |

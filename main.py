@@ -121,6 +121,11 @@ def worker_fetch_channel(channel, api_key):
         raw_videos = get_all_videos_from_channel(yt_client, cid, c_status, channel_category=channel_category)
 
         if not raw_videos:
+            # A successful uploads-playlist read with no records is a real
+            # empty-content finding, distinct from a channel that has never
+            # been attempted because quota ended before its turn.
+            set_channel_status(cid, 'EMPTY')
+            print(f"      ℹ️ [RỖNG] {c_name} không có Video/Short công khai.")
             return cid, c_name, [], []
 
         video_ids = [v["video_id"] for v in raw_videos]
@@ -162,7 +167,10 @@ def worker_fetch_channel(channel, api_key):
             else:
                 regular_videos.append(v)
 
-        set_channel_status(cid, 'PENDING')
+        # Mark a completed metadata pass as idle.  It will be refreshed only
+        # after the configured interval instead of consuming every run while
+        # the comment worker is still catching up.
+        set_channel_status(cid, 'IDLE')
         print(f"      ✅ [XONG] {c_name} -> {len(regular_videos)} Video | {len(youtube_shorts)} Shorts.")
 
         return cid, c_name, regular_videos, youtube_shorts
@@ -206,6 +214,7 @@ def pipeline_run():
             "METADATA_CHANNEL_COUNTRY",
             os.getenv("CHANNEL_COUNTRY", "VN"),
         ).strip().upper()
+        metadata_scope = os.getenv("METADATA_CRAWL_SCOPE", "dashboard").strip().lower()
         metadata_channels_per_run = int(os.getenv("METADATA_CHANNELS_PER_RUN", "10"))
         if metadata_channels_per_run <= 0:
             raise ValueError("METADATA_CHANNELS_PER_RUN must be positive")
@@ -213,6 +222,7 @@ def pipeline_run():
         channels_data = get_channels_to_crawl(
             country=metadata_country or None,
             limit=metadata_channels_per_run,
+            scope=metadata_scope,
         )
 
         if not channels_data:
@@ -222,7 +232,8 @@ def pipeline_run():
         country_note = metadata_country or "ALL"
         print(
             f"🎯 Tìm thấy {len(channels_data)} kênh cần xử lý "
-            f"(country={country_note}, limit={metadata_channels_per_run})."
+            f"(country={country_note}, scope={metadata_scope}, "
+            f"limit={metadata_channels_per_run})."
         )
 
         if not API_KEYS:

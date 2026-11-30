@@ -55,7 +55,12 @@ def get_db_connection():
 
 
 def get_channel_ids(max_channels: int, country: str = "VN") -> list[str]:
-    """Select least recently crawled channels from one country."""
+    """Select dashboard-eligible channels that still have unfinished comments.
+
+    A terminal ``backfill_completed`` state means a content item's available
+    comment pages were already handled (or comments are disabled).  Excluding
+    it here prevents a new run from paying quota for the first page again.
+    """
     with get_db_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute("""
@@ -72,6 +77,18 @@ def get_channel_ids(max_channels: int, country: str = "VN") -> list[str]:
                           WHERE s.channel_id = c.channel_id
                       )
                   )
+                  AND EXISTS (
+                      SELECT 1
+                      FROM (
+                          SELECT video_id FROM videos WHERE channel_id = c.channel_id
+                          UNION ALL
+                          SELECT video_id FROM youtube_shorts WHERE channel_id = c.channel_id
+                      ) AS content
+                      LEFT JOIN youtube_comment_crawl_state content_state
+                          ON content_state.video_id = content.video_id
+                      WHERE content_state.video_id IS NULL
+                         OR NOT content_state.backfill_completed
+                  )
                 GROUP BY c.channel_id
                 ORDER BY COALESCE(MAX(s.updated_at), TIMESTAMP 'epoch'), c.channel_id
             LIMIT %s;
@@ -80,27 +97,37 @@ def get_channel_ids(max_channels: int, country: str = "VN") -> list[str]:
 
 
 def get_video_ids(channel_id: str, country: str = "VN") -> list[tuple[str, str]]:
+    """Return only unresolved content, with high-reach items first.
+
+    This does not imply that view count equals comment count.  It is a stable
+    prioritization signal available in the stored metadata, so important
+    public content is not starved behind a long tail of newer uploads.
+    """
     with get_db_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute("""
-                SELECT video_id, 'video' AS source_type, published_at
-                FROM videos
-                WHERE channel_id = %s
+                SELECT v.video_id, 'video' AS source_type, v.published_at, v.view_count
+                FROM videos v
+                LEFT JOIN youtube_comment_crawl_state state ON state.video_id = v.video_id
+                WHERE v.channel_id = %s
                   AND EXISTS (
                       SELECT 1 FROM youtube_channels c
-                      WHERE c.channel_id = videos.channel_id
+                      WHERE c.channel_id = v.channel_id
                         AND UPPER(COALESCE(c.country, '')) = UPPER(%s)
                   )
+                  AND (state.video_id IS NULL OR NOT state.backfill_completed)
                 UNION ALL
-                SELECT video_id, 'short' AS source_type, published_at
-                FROM youtube_shorts
-                WHERE channel_id = %s
+                SELECT s.video_id, 'short' AS source_type, s.published_at, s.view_count
+                FROM youtube_shorts s
+                LEFT JOIN youtube_comment_crawl_state state ON state.video_id = s.video_id
+                WHERE s.channel_id = %s
                   AND EXISTS (
                       SELECT 1 FROM youtube_channels c
-                      WHERE c.channel_id = youtube_shorts.channel_id
+                      WHERE c.channel_id = s.channel_id
                         AND UPPER(COALESCE(c.country, '')) = UPPER(%s)
                   )
-                ORDER BY published_at DESC NULLS LAST, video_id;
+                  AND (state.video_id IS NULL OR NOT state.backfill_completed)
+                ORDER BY view_count DESC NULLS LAST, published_at DESC NULLS LAST, video_id;
             """, (channel_id, country, channel_id, country))
             return [(row[0], row[1]) for row in cursor.fetchall()]
 

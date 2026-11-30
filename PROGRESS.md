@@ -1,6 +1,6 @@
 # Tiến độ đồ án
 
-> Cập nhật: 29/11/2026 (Asia/Ho_Chi_Minh)
+> Cập nhật: 30/11/2026 (Asia/Ho_Chi_Minh)
 > Phạm vi: hệ thống thu thập dữ liệu YouTube tiếng Việt, phân tích cảm xúc,
 > purchase intent, gợi ý affiliate và dashboard. Tài liệu này là **trạng thái
 > kiểm chứng được từ source, cấu hình và artefact hiện có**; không xem
@@ -11,6 +11,8 @@
 | Hạng mục | Trạng thái | Bằng chứng / ghi chú |
 | --- | --- | --- |
 | Thu thập YouTube | Đã có | Lấy Video, Shorts và bình luận từ các kênh đã lưu; mặc định giới hạn `snippet.country = VN`. Quota metadata và comments được chia ngân sách độc lập. |
+| Ưu tiên quota corpus VN | Đã điều chỉnh trong source, chờ lượt quota kế tiếp | Metadata mặc định chỉ ưu tiên Channel VN đã có Video/Short (dashboard-eligible); comment worker cũng chỉ lấy nhóm này. `audit_unverified_channels.py` tách riêng 1.918 Channel VN `NONE` để xác định thật sự trống hay chưa kịp crawl, không tiêu quota ưu tiên. |
+| Đồng bộ comment theo trạng thái | Đã điều chỉnh trong source, chờ lượt quota kế tiếp | Comment worker chỉ chọn content chưa `backfill_completed`, tiếp tục bằng `next_page_token` và ưu tiên view cao trong từng Channel. Video có 11.383 comment trong kiểm tra UI chưa có crawl state nên đang hiển thị 0; không coi đó là dữ liệu YouTube đã hết comment. |
 | Discovery kênh | Đã chạy riêng, có lọc VN | `channel_discovery.py` vẫn tách khỏi product pipeline; worker hiện chỉ lưu bản ghi có `snippet.country = VN`. Lượt 26/11/2026 đã dùng 4.949/5.000 discovery units và tự dừng trước khi vượt ngân sách. |
 | PostgreSQL / ELT | Đã có | Dữ liệu kênh, nội dung, bình luận, crawl state, quota ledger và kết quả NLP được lưu có dấu vết. |
 | PhoBERT fine-tune | Đã hoàn thành | Fine-tune trên UIT-VSFC; benchmark test người gán nhãn có accuracy **93,84%**, macro-F1 **82,67%**. |
