@@ -150,11 +150,18 @@ class DashboardViewTests(TestCase):
         assert "channel-thumbnail" in body
         assert "insights/pagination.css" in body
         assert "YOUTUBE → NLP → AFFILIATE" not in body
-        assert "Copyright © HA THE QUAN" in body
+        assert "Copyright ©2026 Social Affiliate Insights" in body
+        assert "Bình luận Video" in body
+        assert "Bình luận Short" in body
+        assert "Phân tích kênh" in body
+        assert 'name="has" value="empty"' in body
         assert "Cập nhật catalog" not in body
         assert fetch_channel_page.call_args.kwargs["search"] == "Kênh kiểm thử"
+        assert fetch_channel_page.call_args.kwargs["filters"] == ("video", "short")
         assert fetch_corpus_scope.call_args.kwargs["search"] == "Kênh kiểm thử"
+        assert fetch_corpus_scope.call_args.kwargs["filters"] == ("video", "short")
         assert fetch_matching_channel_ids.call_args.kwargs["search"] == "Kênh kiểm thử"
+        assert fetch_matching_channel_ids.call_args.kwargs["filters"] == ("video", "short")
 
     @patch("insights.views.fetch_channel_suggestions")
     def test_channel_suggestions_are_compact_and_do_not_need_dashboard_reload(self, fetch_channel_suggestions):
@@ -181,6 +188,34 @@ class DashboardViewTests(TestCase):
             }],
         }
         assert fetch_channel_suggestions.call_args.kwargs == {"country": "VN", "search": "Kênh"}
+
+    @patch("insights.views.fetch_channel_page")
+    @patch("insights.views.fetch_corpus_scope")
+    @patch("insights.views.latest_run_overview", return_value=None)
+    @patch("insights.views.fetch_matching_channel_ids", return_value=[])
+    def test_dashboard_passes_checkbox_filters_to_data_readers(
+        self,
+        fetch_matching_channel_ids,
+        _latest_run_overview,
+        fetch_corpus_scope,
+        fetch_channel_page,
+    ):
+        fetch_corpus_scope.return_value = {
+            "available": True, "country": "VN", "channel_count": 0,
+            "video_count": 0, "short_count": 0, "comment_count": 0,
+            "video_comment_count": 0, "short_comment_count": 0,
+        }
+        fetch_channel_page.return_value = {
+            "available": True, "items": [], "total": 0, "page": 1, "page_size": 50,
+        }
+
+        response = self.client.get(reverse("dashboard"), {"has": ["empty", "comments"]})
+
+        assert response.status_code == 200
+        expected = ("empty", "comments")
+        assert fetch_channel_page.call_args.kwargs["filters"] == expected
+        assert fetch_corpus_scope.call_args.kwargs["filters"] == expected
+        assert fetch_matching_channel_ids.call_args.kwargs["filters"] == expected
 
     @patch("insights.views.fetch_channel_suggestions")
     def test_channel_suggestions_wait_for_two_characters(self, fetch_channel_suggestions):

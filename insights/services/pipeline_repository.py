@@ -9,7 +9,7 @@ result when a fresh database has not yet been bootstrapped.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, Iterable
 
 from django.db import DatabaseError, connection
 
@@ -18,6 +18,8 @@ CONTENT_SOURCES: Final[dict[str, tuple[str, str]]] = {
     "video": ("videos", "Video"),
     "short": ("youtube_shorts", "Short"),
 }
+
+CHANNEL_FILTERS: Final[frozenset[str]] = frozenset({"video", "short", "empty", "comments"})
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,38 @@ def _as_int(value: Any) -> int:
 def _normalise_search(value: str | None) -> str:
     """Keep free-text explorer searches short, predictable and parameterised."""
     return " ".join(str(value or "").split())[:100]
+
+
+def _normalise_channel_filters(filters: Iterable[str] | None) -> frozenset[str]:
+    """Accept dashboard filters while preserving the historic content-only default."""
+    if filters is None:
+        return frozenset({"video", "short"})
+    return frozenset(str(value).lower() for value in (filters or ()) if str(value).lower() in CHANNEL_FILTERS)
+
+
+def _channel_filter_sql(
+    filters: Iterable[str] | None,
+    *,
+    video_count: str,
+    short_count: str,
+    comment_count: str,
+) -> str:
+    """Return a safe SQL predicate for the channel explorer's checkbox filters."""
+    selected = _normalise_channel_filters(filters)
+    content_choices: list[str] = []
+    if "video" in selected:
+        content_choices.append(f"{video_count} > 0")
+    if "short" in selected:
+        content_choices.append(f"{short_count} > 0")
+    if "empty" in selected:
+        content_choices.append(f"({video_count} = 0 AND {short_count} = 0)")
+
+    predicates: list[str] = []
+    if content_choices:
+        predicates.append("(" + " OR ".join(content_choices) + ")")
+    if "comments" in selected:
+        predicates.append(f"{comment_count} > 0")
+    return " AND ".join(predicates) if predicates else "TRUE"
 
 
 def _normalise_rows(rows: list[dict[str, Any]], integer_fields: tuple[str, ...]) -> list[dict[str, Any]]:
@@ -123,11 +157,22 @@ def latest_run_overview() -> dict[str, Any] | None:
     return {"run_id": run_id, **{key: _as_int(value) for key, value in summary.items()}}
 
 
-def fetch_corpus_scope(country: str = "VN", *, search: str = "") -> dict[str, Any]:
+def fetch_corpus_scope(
+    country: str = "VN",
+    *,
+    search: str = "",
+    filters: Iterable[str] | None = None,
+) -> dict[str, Any]:
     """Return displayed-source coverage, optionally scoped to a channel search."""
     country = (country or "VN").upper()
     search = _normalise_search(search)
     search_pattern = f"%{search}%"
+    coverage_filter = _channel_filter_sql(
+        filters,
+        video_count="coverage.video_count",
+        short_count="coverage.short_count",
+        comment_count="coverage.comment_count",
+    )
     try:
         row = _query_one(
             """
@@ -141,26 +186,32 @@ def fetch_corpus_scope(country: str = "VN", *, search: str = "") -> dict[str, An
                       OR channel.channel_id ILIKE %s
                   )
             ),
-            displayed_channels AS (
-                SELECT channel.channel_id
+            channel_coverage AS (
+                SELECT
+                    channel.channel_id,
+                    (SELECT COUNT(*) FROM videos video WHERE video.channel_id = channel.channel_id) AS video_count,
+                    (SELECT COUNT(*) FROM youtube_shorts short WHERE short.channel_id = channel.channel_id) AS short_count,
+                    (SELECT COUNT(*) FROM youtube_comments comment WHERE comment.channel_id = channel.channel_id) AS comment_count,
+                    (SELECT COUNT(*) FROM youtube_comments comment
+                     WHERE comment.channel_id = channel.channel_id
+                       AND LOWER(COALESCE(comment.source_type, '')) = 'video') AS video_comment_count,
+                    (SELECT COUNT(*) FROM youtube_comments comment
+                     WHERE comment.channel_id = channel.channel_id
+                       AND LOWER(COALESCE(comment.source_type, '')) = 'short') AS short_comment_count
                 FROM matching_channels channel
-                WHERE EXISTS (SELECT 1 FROM videos video WHERE video.channel_id = channel.channel_id)
-                   OR EXISTS (SELECT 1 FROM youtube_shorts short WHERE short.channel_id = channel.channel_id)
+            ),
+            displayed_channels AS (
+                SELECT coverage.*
+                FROM channel_coverage coverage
+                WHERE """ + coverage_filter + """
             )
             SELECT
                 (SELECT COUNT(*) FROM displayed_channels) AS channel_count,
-                (SELECT COUNT(*) FROM videos video
-                 INNER JOIN displayed_channels channel ON channel.channel_id = video.channel_id) AS video_count,
-                (SELECT COUNT(*) FROM youtube_shorts short
-                 INNER JOIN displayed_channels channel ON channel.channel_id = short.channel_id) AS short_count,
-                (SELECT COUNT(*) FROM youtube_comments comment
-                 INNER JOIN displayed_channels channel ON channel.channel_id = comment.channel_id) AS comment_count,
-                (SELECT COUNT(*) FROM youtube_comments comment
-                 INNER JOIN displayed_channels channel ON channel.channel_id = comment.channel_id
-                 WHERE LOWER(COALESCE(comment.source_type, '')) = 'video') AS video_comment_count,
-                (SELECT COUNT(*) FROM youtube_comments comment
-                 INNER JOIN displayed_channels channel ON channel.channel_id = comment.channel_id
-                 WHERE LOWER(COALESCE(comment.source_type, '')) = 'short') AS short_comment_count
+                COALESCE((SELECT SUM(video_count) FROM displayed_channels), 0) AS video_count,
+                COALESCE((SELECT SUM(short_count) FROM displayed_channels), 0) AS short_count,
+                COALESCE((SELECT SUM(comment_count) FROM displayed_channels), 0) AS comment_count,
+                COALESCE((SELECT SUM(video_comment_count) FROM displayed_channels), 0) AS video_comment_count,
+                COALESCE((SELECT SUM(short_comment_count) FROM displayed_channels), 0) AS short_comment_count
             """,
             [country, search, search_pattern, search_pattern],
         )
@@ -188,36 +239,53 @@ def fetch_corpus_scope(country: str = "VN", *, search: str = "") -> dict[str, An
     }
 
 
-def fetch_matching_channel_ids(country: str = "VN", *, search: str = "") -> list[str] | None:
-    """Return all displayed channel IDs matching an explorer query.
+def fetch_matching_channel_ids(
+    country: str = "VN",
+    *,
+    search: str = "",
+    filters: Iterable[str] | None = None,
+) -> list[str] | None:
+    """Return all filtered Channel IDs matching an explorer query.
 
     ``None`` deliberately means no query filter.  An empty list means a query was
     supplied but found no eligible Channel, so callers can distinguish the two
     cases when filtering optional intent/recommendation records.
     """
     search = _normalise_search(search)
-    if not search:
+    selected_filters = _normalise_channel_filters(filters)
+    if not search and selected_filters == frozenset({"video", "short"}):
         return None
 
     country = (country or "VN").upper()
     search_pattern = f"%{search}%"
+    coverage_filter = _channel_filter_sql(
+        selected_filters,
+        video_count="coverage.video_count",
+        short_count="coverage.short_count",
+        comment_count="coverage.comment_count",
+    )
     try:
         rows = _query_rows(
             """
-            SELECT channel.channel_id
-            FROM youtube_channels channel
-            WHERE UPPER(COALESCE(channel.country, '')) = %s
-              AND (
-                  channel.name ILIKE %s
-                  OR channel.channel_id ILIKE %s
-              )
-              AND (
-                  EXISTS (SELECT 1 FROM videos video WHERE video.channel_id = channel.channel_id)
-                  OR EXISTS (SELECT 1 FROM youtube_shorts short WHERE short.channel_id = channel.channel_id)
-              )
-            ORDER BY channel.channel_id ASC
+            WITH matching_channels AS (
+                SELECT channel.channel_id
+                FROM youtube_channels channel
+                WHERE UPPER(COALESCE(channel.country, '')) = %s
+                  AND (%s = '' OR channel.name ILIKE %s OR channel.channel_id ILIKE %s)
+            ), channel_coverage AS (
+                SELECT
+                    channel.channel_id,
+                    (SELECT COUNT(*) FROM videos video WHERE video.channel_id = channel.channel_id) AS video_count,
+                    (SELECT COUNT(*) FROM youtube_shorts short WHERE short.channel_id = channel.channel_id) AS short_count,
+                    (SELECT COUNT(*) FROM youtube_comments comment WHERE comment.channel_id = channel.channel_id) AS comment_count
+                FROM matching_channels channel
+            )
+            SELECT coverage.channel_id
+            FROM channel_coverage coverage
+            WHERE """ + coverage_filter + """
+            ORDER BY coverage.channel_id ASC
             """,
-            [country, search_pattern, search_pattern],
+            [country, search, search_pattern, search_pattern],
         )
     except DatabaseError:
         return []
@@ -287,6 +355,7 @@ def fetch_channel_page(
     run_id: str | None,
     country: str = "VN",
     search: str = "",
+    filters: Iterable[str] | None = None,
     page: int = 1,
     page_size: int = 50,
 ) -> dict[str, Any]:
@@ -298,16 +367,29 @@ def fetch_channel_page(
     selected_run = run_id or ""
     search = _normalise_search(search)
     search_pattern = f"%{search}%"
+    coverage_filter = _channel_filter_sql(
+        filters,
+        video_count="COALESCE(video_counts.video_count, 0)",
+        short_count="COALESCE(short_counts.short_count, 0)",
+        comment_count="COALESCE(comment_counts.comment_count, 0)",
+    )
     try:
         total_row = _query_one(
             """
+            WITH video_counts AS (
+                SELECT channel_id, COUNT(*) AS video_count FROM videos GROUP BY channel_id
+            ), short_counts AS (
+                SELECT channel_id, COUNT(*) AS short_count FROM youtube_shorts GROUP BY channel_id
+            ), comment_counts AS (
+                SELECT channel_id, COUNT(*) AS comment_count FROM youtube_comments GROUP BY channel_id
+            )
             SELECT COUNT(*) AS total
             FROM youtube_channels channel
+            LEFT JOIN video_counts ON video_counts.channel_id = channel.channel_id
+            LEFT JOIN short_counts ON short_counts.channel_id = channel.channel_id
+            LEFT JOIN comment_counts ON comment_counts.channel_id = channel.channel_id
             WHERE UPPER(COALESCE(channel.country, '')) = %s
-              AND (
-                  EXISTS (SELECT 1 FROM videos video WHERE video.channel_id = channel.channel_id)
-                  OR EXISTS (SELECT 1 FROM youtube_shorts short WHERE short.channel_id = channel.channel_id)
-              )
+              AND """ + coverage_filter + """
               AND (
                   %s = ''
                   OR channel.name ILIKE %s
@@ -383,10 +465,7 @@ def fetch_channel_page(
             LEFT JOIN comment_counts ON comment_counts.channel_id = channel.channel_id
             LEFT JOIN final_labels ON final_labels.channel_id = channel.channel_id
             WHERE UPPER(COALESCE(channel.country, '')) = %s
-              AND (
-                  COALESCE(video_counts.video_count, 0) > 0
-                  OR COALESCE(short_counts.short_count, 0) > 0
-              )
+              AND """ + coverage_filter + """
               AND (
                   %s = ''
                   OR channel.name ILIKE %s

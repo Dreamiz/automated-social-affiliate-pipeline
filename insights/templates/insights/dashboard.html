@@ -14,7 +14,7 @@
 <section class="content-scope-card" aria-label="Tổng quan nội dung đã thu thập">
   <div class="scope-heading">
     <p class="eyebrow">{% if search_query %}KẾT QUẢ TÌM KIẾM{% else %}TỔNG QUAN NỘI DUNG{% endif %}</p>
-    <h2>{{ scope.channel_count }} kênh {{ scope.country }} có Video hoặc Short</h2>
+    <h2>{{ scope.channel_count }} kênh {{ scope.country }} trong phạm vi lọc</h2>
   </div>
   <div class="scope-breakdown">
     <article class="scope-metric video-scope">
@@ -47,6 +47,13 @@
       <input id="channel-search" name="q" type="search" value="{{ search_query }}" placeholder="Tên hoặc Channel ID" maxlength="100" autocomplete="off" aria-autocomplete="list" aria-controls="channel-suggestions" aria-expanded="false">
       <span id="channel-suggestions" class="search-suggestions" role="listbox" aria-label="Gợi ý kênh" hidden></span>
     </span>
+    <fieldset class="channel-filter-set">
+      <legend>Lọc kênh</legend>
+      <label><input type="checkbox" name="has" value="video"{% if 'video' in channel_filters %} checked{% endif %}> Có Video</label>
+      <label><input type="checkbox" name="has" value="short"{% if 'short' in channel_filters %} checked{% endif %}> Có Short</label>
+      <label><input type="checkbox" name="has" value="empty"{% if 'empty' in channel_filters %} checked{% endif %}> Không có nội dung</label>
+      <label><input type="checkbox" name="has" value="comments"{% if 'comments' in channel_filters %} checked{% endif %}> Có bình luận</label>
+    </fieldset>
     <button class="search-button search-icon-button" type="submit" aria-label="Tìm kiếm kênh" title="Tìm kiếm kênh">
       <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="m20 20-4.4-4.4m1.4-5.1a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z"/></svg>
       <span class="screen-reader-text">Tìm kiếm</span>
@@ -62,8 +69,8 @@
             <th>Channels</th>
             <th>Videos</th>
             <th>Shorts</th>
-            <th>Cmt Video</th>
-            <th>Cmt Short</th>
+            <th>Bình luận Video</th>
+            <th>Bình luận Short</th>
             <th>Total views</th>
             <th>Subscribers</th>
             <th>Final label</th>
@@ -80,6 +87,7 @@
                 </span>
                 <div>
                   <a class="channel-link external-youtube-link" href="https://www.youtube.com/channel/{{ row.channel_id }}" target="_blank" rel="noopener noreferrer">{{ row.name }} <span aria-hidden="true">↗</span></a>
+                  <a class="channel-analysis-link" href="{% url 'channel_detail' row.channel_id %}">Phân tích kênh</a>
                 </div>
               </div>
             </td>
@@ -106,12 +114,12 @@
       </table>
     </div>
     <nav class="pagination" aria-label="Phân trang kênh">
-      {% if channel_page.page > 1 %}<a class="outline-button" href="?page={{ channel_page.page|add:'-1' }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang trước</a>{% endif %}
-      <span>{{ channel_page.total }} kênh có Video/Short · hiển thị tối đa {{ channel_page.page_size }} kênh/trang</span>
-      {% if channel_page.page < total_pages %}<a class="outline-button" href="?page={{ channel_page.page|add:'1' }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang sau</a>{% endif %}
+      {% if channel_page.page > 1 %}<a class="outline-button" href="?page={{ channel_page.page|add:'-1' }}{% if channel_filter_query %}&amp;{{ channel_filter_query }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang trước</a>{% endif %}
+      <span>{{ channel_page.total }} kênh · hiển thị tối đa {{ channel_page.page_size }} kênh/trang</span>
+      {% if channel_page.page < total_pages %}<a class="outline-button" href="?page={{ channel_page.page|add:'1' }}{% if channel_filter_query %}&amp;{{ channel_filter_query }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang sau</a>{% endif %}
     </nav>
   {% elif scope.available %}
-    <p class="empty-state">{% if search_query %}Không tìm thấy kênh khớp với “{{ search_query }}”.{% else %}Chưa có kênh VN nào có Video hoặc Short để hiển thị. Hãy chạy metadata ingestion riêng hoặc nạp corpus VN trước.{% endif %}</p>
+    <p class="empty-state">{% if search_query %}Không tìm thấy kênh khớp với “{{ search_query }}” trong phạm vi lọc.{% else %}Không có kênh phù hợp với bộ lọc hiện tại.{% endif %}</p>
   {% else %}
     <p class="empty-state">Dashboard chưa đọc được schema vận hành. Chạy <code>python manage.py bootstrap_operational_schema</code> rồi tải lại trang.</p>
   {% endif %}

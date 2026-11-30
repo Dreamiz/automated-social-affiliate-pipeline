@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from math import ceil
 from typing import Any
+from urllib.parse import urlencode
 
 from django.db import DatabaseError, connection
 from django.db.models import Count, Q
@@ -37,6 +38,8 @@ from .services.recommendations import rank_products
 
 DEFAULT_COUNTRY = "VN"
 CONTENT_PAGE_SIZE = 50
+DEFAULT_CHANNEL_FILTERS = ("video", "short")
+CHANNEL_FILTER_OPTIONS = frozenset(("video", "short", "empty", "comments"))
 
 
 def _intent_metrics(queryset):
@@ -91,6 +94,19 @@ def _requested_page(request) -> int:
 def _requested_search(request) -> str:
     """Normalize a user-entered explorer query before it reaches repository SQL."""
     return " ".join(str(request.GET.get("q", "")).split())[:100]
+
+
+def _requested_channel_filters(request) -> tuple[str, ...]:
+    """Read checkbox choices while keeping the current content-only view by default."""
+    raw_values = [str(value).lower() for value in request.GET.getlist("has")]
+    selected = {value for value in raw_values if value in CHANNEL_FILTER_OPTIONS}
+    if not raw_values:
+        selected = set(DEFAULT_CHANNEL_FILTERS)
+    return tuple(value for value in ("video", "short", "empty", "comments") if value in selected)
+
+
+def _channel_filter_query(filters: tuple[str, ...]) -> str:
+    return urlencode([( "has", value) for value in filters])
 
 
 def _selected_run(request) -> str | None:
@@ -285,7 +301,9 @@ def dashboard(request):
     overview = latest_run_overview()
     run_id = request.GET.get("run_id") or (overview or {}).get("run_id")
     search_query = _requested_search(request)
-    scope = fetch_corpus_scope(DEFAULT_COUNTRY, search=search_query)
+    channel_filters = _requested_channel_filters(request)
+    channel_filter_query = _channel_filter_query(channel_filters)
+    scope = fetch_corpus_scope(DEFAULT_COUNTRY, search=search_query, filters=channel_filters)
     content_count = scope["video_count"] + scope["short_count"]
     scope["content_count"] = content_count
     scope["video_share"] = round((scope["video_count"] / content_count) * 100, 1) if content_count else 0
@@ -295,11 +313,13 @@ def dashboard(request):
     matching_channel_ids = fetch_matching_channel_ids(
         DEFAULT_COUNTRY,
         search=search_query,
+        filters=channel_filters,
     )
     channel_page = fetch_channel_page(
         run_id=run_id,
         country=DEFAULT_COUNTRY,
         search=search_query,
+        filters=channel_filters,
         page=_requested_page(request),
         page_size=CONTENT_PAGE_SIZE,
     )
@@ -322,6 +342,8 @@ def dashboard(request):
         "catalog_count": _active_catalog_count(),
         "assessment_count": assessment_count,
         "search_query": search_query,
+        "channel_filters": channel_filters,
+        "channel_filter_query": channel_filter_query,
     })
 
 
