@@ -9,8 +9,9 @@
 ### Cập nhật vận hành 30/11/2026
 
 - Đã chạy lại comment worker với phạm vi các kênh VN dashboard-eligible còn
-  content chưa `backfill_completed`: worker chọn 22 kênh còn dở, dùng 470 units
-  bổ sung (sổ comments từ 202 lên 672/5.000) và kết thúc có kiểm soát. Các
+  content chưa `backfill_completed`: worker chọn 22 kênh còn dở và chạy 11
+  batch bounded, dùng 2.533 units bổ sung (sổ comments từ 202 lên
+  2.735/5.000). Các
   trường hợp `commentsDisabled`/`videoNotFound` được checkpoint terminal để
   không gọi lặp lại.
 - Đã tạo tập **200 raw comments** độc lập từ dữ liệu mới của lượt đó:
