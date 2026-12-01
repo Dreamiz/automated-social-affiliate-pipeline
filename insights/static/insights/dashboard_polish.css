@@ -136,10 +136,18 @@
 
 /* Keep a traceable NLP run identifier intact.  As an inline block it moves
    to the next line as one unit instead of splitting at its hyphens. */
-.model-note code {
+.model-note .traceability-run-id {
   display: inline-block;
   max-width: 100%;
   white-space: nowrap;
+}
+
+.model-note .traceability-description {
+  margin-bottom: .45rem;
+}
+
+.content-lower-grid {
+  align-items: stretch;
 }
 
 .detail-stat-grid.detail-stat-grid-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }

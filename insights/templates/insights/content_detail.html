@@ -70,7 +70,10 @@
   <article class="panel model-note">
     <p class="eyebrow">TRACEABILITY</p>
     <h2>Nhãn và logic</h2>
-    {% if run_id %}<p>Biểu đồ sentiment đọc từ NLP run <code>{{ run_id }}</code>.</p>{% else %}<p>Chưa có NLP run completed để nối nhãn vào bình luận.</p>{% endif %}
+    {% if run_id %}
+      <p class="traceability-description">Biểu đồ sentiment đọc từ NLP run</p>
+      <code class="traceability-run-id">{{ run_id }}</code>
+    {% else %}<p>Chưa có NLP run completed để nối nhãn vào bình luận.</p>{% endif %}
   </article>
 </section>
 
