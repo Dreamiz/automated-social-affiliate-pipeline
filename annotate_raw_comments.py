@@ -156,6 +156,19 @@ class Annotator(tk.Tk):
     def _flag_count(self, field: str) -> int:
         return sum(row.get(field) == "TRUE" for row in self.rows)
 
+    def _write_checkpoint(self) -> None:
+        fields = list(self.fields)
+        for field in ("language_vi_gold", "annotation_status"):
+            if field not in fields:
+                fields.append(field)
+        self.output.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.output.with_suffix(self.output.suffix + ".tmp")
+        with temporary.open("w", encoding="utf-8-sig", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(self.rows)
+        temporary.replace(self.output)
+
     def save_current(self) -> bool:
         if not self.language_vi.get():
             messagebox.showwarning("Thiếu nhãn", "Hãy chọn TRUE, MIXED hoặc FALSE cho Tiếng Việt.")
@@ -165,6 +178,7 @@ class Annotator(tk.Tk):
             return False
         row = self.rows[self.index]
         row.update({"sentiment_gold": self.sentiment.get(), "sarcasm_gold": self.sarcasm.get(), "mixed_sentiment_gold": self.mixed.get(), "language_vi_gold": self.language_vi.get()})
+        self._write_checkpoint()
         self._load_row()
         return True
 
@@ -172,6 +186,7 @@ class Annotator(tk.Tk):
         row = self.rows[self.index]
         row["annotation_status"] = "SKIPPED"
         row["annotation_notes"] = "Chưa đủ ngữ cảnh hoặc không giải mã được câu."
+        self._write_checkpoint()
         if self.index < len(self.rows) - 1:
             self.index += 1
             self._load_row()
