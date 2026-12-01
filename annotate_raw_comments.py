@@ -39,6 +39,7 @@ class Annotator(tk.Tk):
         self.spam = tk.StringVar()
         self.language_vi = tk.StringVar()
         self.dependent_widgets: list[tk.Widget] = []
+        self.spam_widgets: list[tk.Widget] = []
         self.text = tk.StringVar()
         self.meta = tk.StringVar()
         self.stats = tk.StringVar()
@@ -82,7 +83,7 @@ class Annotator(tk.Tk):
         self._radio_group(controls, "Sentiment", self.sentiment, SENTIMENTS, 1)
         self._radio_group(controls, "Sarcasm", self.sarcasm, ("TRUE", "FALSE"), 2)
         self._radio_group(controls, "Mixed Sentiment", self.mixed, ("TRUE", "FALSE"), 3)
-        self._radio_group(controls, "Spam", self.spam, ("TRUE", "FALSE"), 4)
+        self._radio_group(controls, "Spam", self.spam, ("TRUE", "FALSE"), 4, spam=True)
         nav = ttk.Frame(self)
         nav.grid(row=4, column=0, sticky="ew", padx=18, pady=(4, 18))
         ttk.Button(nav, text="← Câu trước", command=self.previous).pack(side="left")
@@ -96,13 +97,16 @@ class Annotator(tk.Tk):
         self.bind("<Control-s>", lambda _event: self.export())
         self.bind("<Control-c>", lambda _event: self.copy_text())
 
-    def _radio_group(self, parent: ttk.Frame, title: str, variable: tk.StringVar, values: tuple[str, ...], column: int, language: bool = False) -> None:
+    def _radio_group(self, parent: ttk.Frame, title: str, variable: tk.StringVar, values: tuple[str, ...], column: int, language: bool = False, spam: bool = False) -> None:
         group = ttk.LabelFrame(parent, text=title)
         group.grid(row=0, column=column, sticky="nw", padx=(0, 12))
         for value in values:
             button = ttk.Radiobutton(group, text=value, value=value, variable=variable)
             button.pack(anchor="w", padx=8, pady=2)
             if language:
+                variable.trace_add("write", lambda *_args: self._update_dependent_controls())
+            elif spam:
+                self.spam_widgets.append(button)
                 variable.trace_add("write", lambda *_args: self._update_dependent_controls())
             else:
                 self.dependent_widgets.append(button)
@@ -134,17 +138,27 @@ class Annotator(tk.Tk):
 
     def _update_dependent_controls(self) -> None:
         enabled = self.language_vi.get() in {"TRUE", "MIXED"}
-        state = "normal" if enabled else "disabled"
+        spam_selected = self.spam.get() == "TRUE"
+        state = "normal" if enabled and not spam_selected else "disabled"
         for widget in self.dependent_widgets:
             widget.configure(state=state)
+        for widget in self.spam_widgets:
+            widget.configure(state="normal" if enabled else "disabled")
         if not enabled:
             self.sentiment.set("")
             self.sarcasm.set("")
             self.mixed.set("")
             self.spam.set("FALSE")
+        elif spam_selected:
+            self.sentiment.set("")
+            self.sarcasm.set("")
+            self.mixed.set("")
 
     def _annotated_count(self) -> int:
-        return sum(bool(row.get("sentiment_gold") and row.get("sarcasm_gold") and row.get("mixed_sentiment_gold") and row.get("language_vi_gold") and row.get("spam_gold")) for row in self.rows)
+        return sum(bool(row.get("language_vi_gold") in {"TRUE", "MIXED"} and row.get("spam_gold") and (
+            row.get("spam_gold") == "TRUE" or
+            (row.get("sentiment_gold") and row.get("sarcasm_gold") and row.get("mixed_sentiment_gold"))
+        )) for row in self.rows)
 
     @staticmethod
     def _legacy_row_done(row: dict[str, str]) -> bool:
@@ -156,8 +170,10 @@ class Annotator(tk.Tk):
     @staticmethod
     def _row_done(row: dict[str, str]) -> bool:
         return row.get("annotation_status") == "SKIPPED" or row.get("language_vi_gold") == "FALSE" or bool(
-            row.get("sentiment_gold") and row.get("sarcasm_gold") and
-            row.get("mixed_sentiment_gold") and row.get("language_vi_gold") and row.get("spam_gold")
+            row.get("language_vi_gold") in {"TRUE", "MIXED"} and row.get("spam_gold") and (
+                row.get("spam_gold") == "TRUE" or
+                (row.get("sentiment_gold") and row.get("sarcasm_gold") and row.get("mixed_sentiment_gold"))
+            )
         )
 
     def _skipped_count(self) -> int:
@@ -211,7 +227,10 @@ class Annotator(tk.Tk):
         if not self.language_vi.get():
             messagebox.showwarning("Thiếu nhãn", "Hãy chọn TRUE, MIXED hoặc FALSE cho Tiếng Việt.")
             return False
-        if self.language_vi.get() in {"TRUE", "MIXED"} and not all((self.sentiment.get(), self.sarcasm.get(), self.mixed.get(), self.spam.get())):
+        if self.language_vi.get() in {"TRUE", "MIXED"} and not self.spam.get():
+            messagebox.showwarning("Thiếu nhãn", "Hãy chọn Spam TRUE hoặc FALSE.")
+            return False
+        if self.language_vi.get() in {"TRUE", "MIXED"} and self.spam.get() == "FALSE" and not all((self.sentiment.get(), self.sarcasm.get(), self.mixed.get())):
             messagebox.showwarning("Thiếu nhãn", "Câu Việt hoặc Việt-mixed cần chọn sentiment, sarcasm, mixed và spam.")
             return False
         row = self.rows[self.index]
@@ -225,10 +244,8 @@ class Annotator(tk.Tk):
         language = self.language_vi.get()
         complete = language == "FALSE" or (
             language in {"TRUE", "MIXED"}
-            and self.sentiment.get()
-            and self.sarcasm.get()
-            and self.mixed.get()
             and self.spam.get()
+            and (self.spam.get() == "TRUE" or (self.sentiment.get() and self.sarcasm.get() and self.mixed.get()))
         )
         if not complete:
             return
