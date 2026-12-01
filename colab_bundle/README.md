@@ -9,6 +9,7 @@
 - `language_identification.py`: language gate used by the first stage.
 - `evaluation_raw_500_annotation.csv`: 500 raw comments. Fill `sentiment_gold` with independent labels `POS`, `NEU`, or `NEG` before running.
 - `evaluation_raw_500_metadata.json`: records that `ai_provisional_label` is for review only and is not ground truth.
+- `annotate_raw_comments.py`: GUI annotator with arrows, progress counters, three sentiment labels, two context flags, and Vietnamese TRUE/FALSE.
 - `requirements-colab.txt`: only the runtime dependencies needed by this evaluator.
 
 ## Required model artifacts
@@ -33,3 +34,11 @@ The base Qwen models are downloaded from Hugging Face by the wrappers. The adapt
 ```
 
 The output contains `cascade_variant_report.json`, prediction CSV, and one confusion-matrix CSV per model. Do not use `final_sentiment` from production as `sentiment_gold`.
+
+## Label quickly on Windows
+
+```powershell
+python annotate_raw_comments.py --input evaluation_raw_500_utf8.csv
+```
+
+Use the radio buttons or Left/Right arrows. The export dialog writes UTF-8 with BOM so Vietnamese text opens correctly in Excel. The AI suggestion is displayed for reference but is never copied into gold fields automatically.

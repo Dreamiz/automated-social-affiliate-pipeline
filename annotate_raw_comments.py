@@ -1,0 +1,141 @@
+"""Small UTF-8 GUI annotator for the raw-comment evaluation CSV.
+
+Run on Windows or Colab with a desktop session:
+    python annotate_raw_comments.py --input colab_bundle/evaluation_raw_500_utf8.csv
+
+The AI provisional label is shown as a suggestion only. It is never copied to
+gold fields automatically. Output is written as UTF-8 with BOM for Excel.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+from pathlib import Path
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+
+SENTIMENTS = ("POS", "NEU", "NEG")
+BOOLEAN_FIELDS = ("sarcasm_gold", "mixed_sentiment_gold", "language_vi_gold")
+
+
+class Annotator(tk.Tk):
+    def __init__(self, rows: list[dict[str, str]], fields: list[str], output: Path):
+        super().__init__()
+        self.title("Raw comment annotator")
+        self.geometry("980x650")
+        self.rows, self.fields, self.output = rows, fields, output
+        self.index = 0
+        self.sentiment = tk.StringVar()
+        self.sarcasm = tk.StringVar()
+        self.mixed = tk.StringVar()
+        self.language_vi = tk.StringVar()
+        self.text = tk.StringVar()
+        self.meta = tk.StringVar()
+        self.suggestion = tk.StringVar()
+        self._build()
+        self._load_row()
+
+    def _build(self) -> None:
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(2, weight=1)
+        ttk.Label(self, textvariable=self.meta, font=("Segoe UI", 12, "bold")).grid(
+            row=0, column=0, sticky="w", padx=18, pady=(16, 4)
+        )
+        ttk.Label(self, textvariable=self.suggestion, foreground="#666").grid(
+            row=1, column=0, sticky="w", padx=18, pady=4
+        )
+        text_frame = ttk.LabelFrame(self, text="Raw comment")
+        text_frame.grid(row=2, column=0, sticky="nsew", padx=18, pady=8)
+        text_frame.columnconfigure(0, weight=1)
+        text_frame.rowconfigure(0, weight=1)
+        ttk.Label(text_frame, textvariable=self.text, wraplength=900, justify="left", font=("Segoe UI", 16)).grid(
+            row=0, column=0, sticky="nw", padx=20, pady=20
+        )
+        controls = ttk.Frame(self)
+        controls.grid(row=3, column=0, sticky="ew", padx=18, pady=8)
+        self._radio_group(controls, "Sentiment", self.sentiment, SENTIMENTS, 0)
+        self._radio_group(controls, "Sarcasm", self.sarcasm, ("TRUE", "FALSE"), 1)
+        self._radio_group(controls, "Mixed", self.mixed, ("TRUE", "FALSE"), 2)
+        self._radio_group(controls, "Tiếng Việt", self.language_vi, ("TRUE", "FALSE"), 3)
+        nav = ttk.Frame(self)
+        nav.grid(row=4, column=0, sticky="ew", padx=18, pady=(4, 18))
+        ttk.Button(nav, text="← Câu trước", command=self.previous).pack(side="left")
+        ttk.Button(nav, text="Lưu câu", command=self.save_current).pack(side="left", padx=8)
+        ttk.Button(nav, text="Câu sau →", command=self.next).pack(side="left")
+        ttk.Button(nav, text="Xuất file mới", command=self.export).pack(side="right")
+        self.bind("<Left>", lambda _event: self.previous())
+        self.bind("<Right>", lambda _event: self.next())
+        self.bind("<Control-s>", lambda _event: self.export())
+
+    @staticmethod
+    def _radio_group(parent: ttk.Frame, title: str, variable: tk.StringVar, values: tuple[str, ...], column: int) -> None:
+        group = ttk.LabelFrame(parent, text=title)
+        group.grid(row=0, column=column, sticky="nw", padx=(0, 12))
+        for value in values:
+            ttk.Radiobutton(group, text=value, value=value, variable=variable).pack(anchor="w", padx=8, pady=2)
+
+    def _load_row(self) -> None:
+        row = self.rows[self.index]
+        self.text.set(row.get("text", ""))
+        self.suggestion.set(f"Gợi ý AI tham khảo: {row.get('ai_provisional_label') or '—'} (không tự động dùng)")
+        self.meta.set(f"Câu {self.index + 1} / {len(self.rows)}  •  Đã gán nhãn: {self._annotated_count()}  •  Còn lại: {len(self.rows) - self._annotated_count()}")
+        self.sentiment.set(row.get("sentiment_gold", ""))
+        self.sarcasm.set(row.get("sarcasm_gold", ""))
+        self.mixed.set(row.get("mixed_sentiment_gold", ""))
+        self.language_vi.set(row.get("language_vi_gold", ""))
+
+    def _annotated_count(self) -> int:
+        return sum(bool(row.get("sentiment_gold") and row.get("sarcasm_gold") and row.get("mixed_sentiment_gold") and row.get("language_vi_gold")) for row in self.rows)
+
+    def save_current(self) -> bool:
+        if not all((self.sentiment.get(), self.sarcasm.get(), self.mixed.get(), self.language_vi.get())):
+            messagebox.showwarning("Thiếu nhãn", "Hãy chọn sentiment, sarcasm, mixed và Tiếng Việt.")
+            return False
+        row = self.rows[self.index]
+        row.update({"sentiment_gold": self.sentiment.get(), "sarcasm_gold": self.sarcasm.get(), "mixed_sentiment_gold": self.mixed.get(), "language_vi_gold": self.language_vi.get()})
+        self._load_row()
+        return True
+
+    def next(self) -> None:
+        if not self.save_current(): return
+        if self.index < len(self.rows) - 1:
+            self.index += 1
+            self._load_row()
+
+    def previous(self) -> None:
+        if not self.save_current(): return
+        if self.index > 0:
+            self.index -= 1
+            self._load_row()
+
+    def export(self) -> None:
+        self.save_current()
+        output = filedialog.asksaveasfilename(initialfile=self.output.name, defaultextension=".csv", filetypes=[("CSV UTF-8", "*.csv")])
+        if not output: return
+        fields = list(self.fields)
+        if "language_vi_gold" not in fields: fields.append("language_vi_gold")
+        with Path(output).open("w", encoding="utf-8-sig", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(self.rows)
+        messagebox.showinfo("Đã xuất", f"Đã xuất {len(self.rows)} câu:\n{output}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--output", type=Path, default=Path("evaluation_raw_500_labeled.csv"))
+    args = parser.parse_args()
+    with args.input.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        fields = list(reader.fieldnames or [])
+        rows = list(reader)
+    for field in BOOLEAN_FIELDS:
+        if field not in fields: fields.append(field)
+    Annotator(rows, fields, args.output).mainloop()
+
+
+if __name__ == "__main__":
+    main()
