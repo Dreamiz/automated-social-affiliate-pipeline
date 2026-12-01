@@ -45,6 +45,7 @@ class Annotator(tk.Tk):
         self.language_vi = tk.StringVar()
         self.dependent_widgets: list[tk.Widget] = []
         self.spam_widgets: list[tk.Widget] = []
+        self.readability_widgets: list[tk.Widget] = []
         self.text = tk.StringVar()
         self.meta = tk.StringVar()
         self.stats = tk.StringVar()
@@ -115,7 +116,7 @@ class Annotator(tk.Tk):
                 self.spam_widgets.append(button)
                 variable.trace_add("write", lambda *_args: self._update_dependent_controls())
             elif readability:
-                self.dependent_widgets.append(button)
+                self.readability_widgets.append(button)
             else:
                 self.dependent_widgets.append(button)
 
@@ -152,6 +153,8 @@ class Annotator(tk.Tk):
         for widget in self.dependent_widgets:
             widget.configure(state=state)
         for widget in self.spam_widgets:
+            widget.configure(state="normal" if enabled else "disabled")
+        for widget in self.readability_widgets:
             widget.configure(state="normal" if enabled else "disabled")
         if not enabled:
             self.sentiment.set("")
