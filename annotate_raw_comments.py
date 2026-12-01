@@ -55,9 +55,22 @@ class Annotator(tk.Tk):
         text_frame.grid(row=2, column=0, sticky="nsew", padx=18, pady=8)
         text_frame.columnconfigure(0, weight=1)
         text_frame.rowconfigure(0, weight=1)
-        ttk.Label(text_frame, textvariable=self.text, wraplength=900, justify="left", font=("Segoe UI", 16)).grid(
-            row=0, column=0, sticky="nw", padx=20, pady=20
+        self.text_widget = tk.Text(
+            text_frame,
+            wrap="none",
+            font=("Segoe UI", 16),
+            relief="flat",
+            borderwidth=0,
+            padx=16,
+            pady=16,
+            cursor="arrow",
         )
+        self.text_widget.grid(row=0, column=0, sticky="nsew")
+        vertical_scrollbar = ttk.Scrollbar(text_frame, orient="vertical", command=self.text_widget.yview)
+        vertical_scrollbar.grid(row=0, column=1, sticky="ns")
+        horizontal_scrollbar = ttk.Scrollbar(text_frame, orient="horizontal", command=self.text_widget.xview)
+        horizontal_scrollbar.grid(row=1, column=0, sticky="ew")
+        self.text_widget.configure(yscrollcommand=vertical_scrollbar.set, xscrollcommand=horizontal_scrollbar.set)
         controls = ttk.Frame(self)
         controls.grid(row=3, column=0, sticky="ew", padx=18, pady=8)
         self._radio_group(controls, "Tiếng Việt", self.language_vi, ("TRUE", "MIXED", "FALSE"), 0, language=True)
@@ -88,7 +101,12 @@ class Annotator(tk.Tk):
 
     def _load_row(self) -> None:
         row = self.rows[self.index]
-        self.text.set(row.get("text", ""))
+        self.text_widget.configure(state="normal")
+        self.text_widget.delete("1.0", "end")
+        self.text_widget.insert("1.0", row.get("text", ""))
+        self.text_widget.configure(state="disabled")
+        self.text_widget.xview_moveto(0)
+        self.text_widget.yview_moveto(0)
         self.suggestion.set(f"Gợi ý AI tham khảo: {row.get('ai_provisional_label') or '—'} (không tự động dùng)")
         self.meta.set(
             f"Câu {self.index + 1} / {len(self.rows)}  •  Đã gán nhãn: {self._annotated_count()}"
