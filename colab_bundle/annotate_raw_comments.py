@@ -59,7 +59,7 @@ class Annotator(tk.Tk):
         self._radio_group(controls, "Tiếng Việt", self.language_vi, ("TRUE", "MIXED", "FALSE"), 0, language=True)
         self._radio_group(controls, "Sentiment", self.sentiment, SENTIMENTS, 1)
         self._radio_group(controls, "Sarcasm", self.sarcasm, ("TRUE", "FALSE"), 2)
-        self._radio_group(controls, "Mixed", self.mixed, ("TRUE", "FALSE"), 3)
+        self._radio_group(controls, "Mixed Sentiment", self.mixed, ("TRUE", "FALSE"), 3)
         nav = ttk.Frame(self)
         nav.grid(row=4, column=0, sticky="ew", padx=18, pady=(4, 18))
         ttk.Button(nav, text="← Câu trước", command=self.previous).pack(side="left")
