@@ -387,3 +387,11 @@ kênh cùng product pipeline trừ khi chủ động cấp quota cho discovery.
 - Added regression tests; targeted cascade/rule suite: **32 passed**.
 - Full production re-run is still required; old persisted rows remain unchanged for reproducibility.
 
+## 2026-12-01 — Airflow daily schedule and retry policy
+
+- Production DAG `social_affiliate_product_pipeline` is scheduled for **15:00 Asia/Ho_Chi_Minh daily**.
+- Set `max_active_runs=1` to prevent overlapping quota/NLP runs.
+- Set task retry policy to **5 retries**, with **10 minutes** between attempts.
+- Existing `notify_on_final_failure` sends email only after the final retry, using `ALERT_EMAIL` and Airflow SMTP configuration.
+- A new NLP run still requires the GPU worker command (`NLP_PIPELINE_COMMAND`) and the public Render `DATABASE_URL`; these credentials are not stored in the DAG.
+

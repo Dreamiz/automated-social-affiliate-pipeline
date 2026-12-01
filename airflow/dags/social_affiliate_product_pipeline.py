@@ -28,10 +28,13 @@ with DAG(
     dag_id="social_affiliate_product_pipeline",
     description="Video/Short -> comments -> GPU NLP -> purchase intent -> affiliate.",
     start_date=pendulum.datetime(2026, 11, 23, tz="Asia/Ho_Chi_Minh"),
-    schedule="0 */6 * * *",
+    # One quota-aware production run per day at 15:00 Vietnam time.  Airflow
+    # prevents overlapping runs; catchup=False avoids replaying missed days.
+    schedule="0 15 * * *",
     catchup=False,
+    max_active_runs=1,
     default_args={
-        "retries": 1,
+        "retries": 5,
         "retry_delay": timedelta(minutes=10),
         "on_failure_callback": notify_on_final_failure,
     },
