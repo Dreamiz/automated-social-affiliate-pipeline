@@ -182,6 +182,28 @@ class Annotator(tk.Tk):
         self._load_row()
         return True
 
+    def _autosave_for_navigation(self) -> None:
+        """Persist a complete selection without interrupting navigation."""
+        language = self.language_vi.get()
+        complete = language == "FALSE" or (
+            language in {"TRUE", "MIXED"}
+            and self.sentiment.get()
+            and self.sarcasm.get()
+            and self.mixed.get()
+        )
+        if not complete:
+            return
+        row = self.rows[self.index]
+        row.update(
+            {
+                "sentiment_gold": self.sentiment.get(),
+                "sarcasm_gold": self.sarcasm.get(),
+                "mixed_sentiment_gold": self.mixed.get(),
+                "language_vi_gold": language,
+            }
+        )
+        self._write_checkpoint()
+
     def skip_current(self) -> None:
         row = self.rows[self.index]
         row["annotation_status"] = "SKIPPED"
@@ -194,11 +216,13 @@ class Annotator(tk.Tk):
             self._load_row()
 
     def next(self) -> None:
+        self._autosave_for_navigation()
         if self.index < len(self.rows) - 1:
             self.index += 1
             self._load_row()
 
     def previous(self) -> None:
+        self._autosave_for_navigation()
         if self.index > 0:
             self.index -= 1
             self._load_row()
