@@ -82,10 +82,12 @@ class Annotator(tk.Tk):
         ttk.Button(nav, text="Lưu câu", command=self.save_current).pack(side="left", padx=8)
         ttk.Button(nav, text="Bỏ qua / Chưa rõ", command=self.skip_current).pack(side="left", padx=8)
         ttk.Button(nav, text="Câu sau →", command=self.next).pack(side="left")
+        ttk.Button(nav, text="Copy text", command=self.copy_text).pack(side="left", padx=8)
         ttk.Button(nav, text="Xuất file mới", command=self.export).pack(side="right")
         self.bind("<Left>", lambda _event: self.previous())
         self.bind("<Right>", lambda _event: self.next())
         self.bind("<Control-s>", lambda _event: self.export())
+        self.bind("<Control-c>", lambda _event: self.copy_text())
 
     def _radio_group(self, parent: ttk.Frame, title: str, variable: tk.StringVar, values: tuple[str, ...], column: int, language: bool = False) -> None:
         group = ttk.LabelFrame(parent, text=title)
@@ -153,6 +155,11 @@ class Annotator(tk.Tk):
 
     def _flag_count(self, field: str) -> int:
         return sum(row.get(field) == "TRUE" for row in self.rows)
+
+    def copy_text(self) -> None:
+        self.clipboard_clear()
+        self.clipboard_append(self.rows[self.index].get("text", ""))
+        self.update()
 
     def _write_checkpoint(self) -> None:
         fields = list(self.fields)
