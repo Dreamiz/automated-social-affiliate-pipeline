@@ -44,7 +44,7 @@ CONTENT_SORT_OPTIONS = frozenset(("newest", "views_desc", "views_asc", "comments
 COMMENT_SORT_OPTIONS = frozenset(("newest", "likes_desc"))
 DISPLAY_LIMIT_OPTIONS = frozenset(("all", "5", "10", "20"))
 COMMENT_LABEL_OPTIONS = frozenset(("all", "POS", "NEU", "NEG"))
-COMMENT_FLAG_OPTIONS = frozenset(("all", "any", "sarcasm", "mixed"))
+COMMENT_FLAG_OPTIONS = frozenset(("all", "sarcasm", "mixed"))
 
 
 def _intent_metrics(queryset):

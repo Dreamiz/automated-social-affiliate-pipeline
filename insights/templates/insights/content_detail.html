@@ -92,14 +92,14 @@
       </select>
     </label>
     <label class="select-control" for="comment-label"><span>Nhãn</span>
-      <select id="comment-label" name="comment_label"><option value="all"{% if comment_label == 'all' %} selected{% endif %}>Tất cả nhãn</option><option value="POS"{% if comment_label == 'POS' %} selected{% endif %}>Tích cực</option><option value="NEU"{% if comment_label == 'NEU' %} selected{% endif %}>Trung lập</option><option value="NEG"{% if comment_label == 'NEG' %} selected{% endif %}>Tiêu cực</option></select>
+      <select id="comment-label" name="comment_label"><option value="all"{% if comment_label == 'all' %} selected{% endif %}>Tất cả</option><option value="POS"{% if comment_label == 'POS' %} selected{% endif %}>Tích cực</option><option value="NEU"{% if comment_label == 'NEU' %} selected{% endif %}>Trung lập</option><option value="NEG"{% if comment_label == 'NEG' %} selected{% endif %}>Tiêu cực</option></select>
     </label>
     <label class="select-control" for="comment-flag"><span>Cờ</span>
-      <select id="comment-flag" name="comment_flag"><option value="all"{% if comment_flag == 'all' %} selected{% endif %}>Tất cả cờ</option><option value="any"{% if comment_flag == 'any' %} selected{% endif %}>Có cờ</option><option value="sarcasm"{% if comment_flag == 'sarcasm' %} selected{% endif %}>Sarcasm</option><option value="mixed"{% if comment_flag == 'mixed' %} selected{% endif %}>Mixed</option></select>
+      <select id="comment-flag" name="comment_flag"><option value="all"{% if comment_flag == 'all' %} selected{% endif %}>Tất cả</option><option value="sarcasm"{% if comment_flag == 'sarcasm' %} selected{% endif %}>Sarcasm</option><option value="mixed"{% if comment_flag == 'mixed' %} selected{% endif %}>Mixed</option></select>
     </label>
     <label class="select-control" for="comment-limit"><span>Hiển thị</span>
       <select id="comment-limit" name="comment_limit">
-        <option value="all"{% if comment_limit == 'all' %} selected{% endif %}>Tất cả</option>
+        <option value="all"{% if comment_limit == 'all' %} selected{% endif %}>Tất cả bình luận</option>
         <option value="5"{% if comment_limit == '5' %} selected{% endif %}>Top 5</option>
         <option value="10"{% if comment_limit == '10' %} selected{% endif %}>Top 10</option>
         <option value="20"{% if comment_limit == '20' %} selected{% endif %}>Top 20</option>

@@ -375,7 +375,7 @@ def fetch_channel_page(
     )
     try:
         total_row = _query_one(
-            """
+            f"""
             WITH video_counts AS (
                 SELECT channel_id, COUNT(*) AS video_count FROM videos GROUP BY channel_id
             ), short_counts AS (
