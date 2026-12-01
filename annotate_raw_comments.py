@@ -26,6 +26,7 @@ class Annotator(tk.Tk):
         self.title("Raw comment annotator")
         self.geometry("980x650")
         self.rows, self.fields, self.output = rows, fields, output
+        self.checkpoint_fallback: Path | None = None
         self.index = next((i for i, row in enumerate(rows) if not self._row_done(row)), 0)
         self.sentiment = tk.StringVar()
         self.sarcasm = tk.StringVar()
@@ -163,11 +164,28 @@ class Annotator(tk.Tk):
                 fields.append(field)
         self.output.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.output.with_suffix(self.output.suffix + ".tmp")
-        with temporary.open("w", encoding="utf-8-sig", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
-            writer.writeheader()
-            writer.writerows(self.rows)
-        temporary.replace(self.output)
+        try:
+            with temporary.open("w", encoding="utf-8-sig", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
+                writer.writeheader()
+                writer.writerows(self.rows)
+            temporary.replace(self.output)
+        except PermissionError:
+            # Excel/LibreOffice may lock the target CSV. Keep navigation usable
+            # and preserve the checkpoint in a separate file instead.
+            fallback = self.checkpoint_fallback or self.output.with_name(
+                f"{self.output.stem}_checkpoint{self.output.suffix}"
+            )
+            self.checkpoint_fallback = fallback
+            with fallback.open("w", encoding="utf-8-sig", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
+                writer.writeheader()
+                writer.writerows(self.rows)
+            try:
+                temporary.unlink()
+            except FileNotFoundError:
+                pass
+            self.output = fallback
 
     def save_current(self) -> bool:
         if not self.language_vi.get():
