@@ -194,13 +194,11 @@ class Annotator(tk.Tk):
             self._load_row()
 
     def next(self) -> None:
-        if not self.save_current(): return
         if self.index < len(self.rows) - 1:
             self.index += 1
             self._load_row()
 
     def previous(self) -> None:
-        if not self.save_current(): return
         if self.index > 0:
             self.index -= 1
             self._load_row()
