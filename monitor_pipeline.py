@@ -166,7 +166,16 @@ def resolve_log_path(explicit_path: Optional[Path], task_status: Optional[dict])
     if task_status and task_status.get("log_path"):
         return Path(task_status["log_path"])
 
-    logs = sorted(OUTPUT_DIR.glob("full_pipeline_*.log"), key=lambda path: path.stat().st_mtime)
+    # The Render-bound GPU runner writes a separate stdout log. Prefer the
+    # newest known pipeline log so the monitor remains useful even when the
+    # older PowerShell task-status file is stale or absent.
+    logs = sorted(
+        [
+            *OUTPUT_DIR.glob("full_pipeline_*.log"),
+            *OUTPUT_DIR.glob("logs/nlp_render_*.stdout.log"),
+        ],
+        key=lambda path: path.stat().st_mtime,
+    )
     return logs[-1] if logs else None
 
 
@@ -283,11 +292,20 @@ def progress_bar(percent: float, width: int = 36) -> str:
     return "█" * completed + "░" * (width - completed)
 
 
-def display_state(task_status: Optional[dict], report: Optional[dict]) -> str:
+def display_state(
+    task_status: Optional[dict], report: Optional[dict], log_text: str = ""
+) -> str:
     # A previous run report can legitimately remain in outputs/ while a newer
     # task is still running.  The task status is therefore authoritative when
     # it is RUNNING/FAILED/COMPLETED; otherwise the CLI would falsely display
     # COMPLETED during the next long Qwen review.
+    # A terminal marker in the selected log belongs to the run being watched,
+    # unlike an old status file or an unrelated historical run report.
+    if "Pipeline completed." in log_text:
+        return "COMPLETED"
+    if "Run status: FAILED" in log_text or "Pipeline failed." in log_text:
+        return "FAILED"
+
     if task_status:
         state = str(task_status.get("state", "unknown")).upper()
         if state == "RUNNING":
@@ -315,13 +333,14 @@ def render(
     gpu: Optional[GpuStats],
     qwen_candidates: Optional[int],
     vietnamese_counts: Optional[tuple[int, int]],
+    log_text: str,
 ) -> str:
     width = max(24, min(44, shutil.get_terminal_size(fallback=(100, 24)).columns - 46))
     lines = [
         "=" * 78,
         "AUTOMATED PIPELINE SYSTEM  |  LIVE CLI MONITOR",
         "=" * 78,
-        f"Trạng thái: {display_state(task_status, report)}",
+        f"Trạng thái: {display_state(task_status, report, log_text)}",
     ]
 
     if log_path:
@@ -425,6 +444,7 @@ def main() -> int:
                     gpu=gpu,
                     qwen_candidates=qwen_candidates,
                     vietnamese_counts=vietnamese_counts,
+                    log_text=log_text,
                 ),
                 flush=True,
             )
