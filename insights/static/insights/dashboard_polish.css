@@ -150,6 +150,10 @@
   align-items: stretch;
 }
 
+.content-lower-grid .recommendation-panel {
+  margin-top: 0;
+}
+
 .detail-stat-grid.detail-stat-grid-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 
 html[data-theme="dark"] .content-scope-card { background: var(--surface); }
