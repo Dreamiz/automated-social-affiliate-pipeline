@@ -86,7 +86,11 @@ class Annotator(tk.Tk):
         row = self.rows[self.index]
         self.text.set(row.get("text", ""))
         self.suggestion.set(f"Gợi ý AI tham khảo: {row.get('ai_provisional_label') or '—'} (không tự động dùng)")
-        self.meta.set(f"Câu {self.index + 1} / {len(self.rows)}  •  Đã gán nhãn: {self._annotated_count()}  •  Đã bỏ qua: {self._skipped_count()}  •  Còn lại: {len(self.rows) - self._annotated_count() - self._skipped_count()}")
+        self.meta.set(
+            f"Câu {self.index + 1} / {len(self.rows)}  •  Đã gán nhãn: {self._annotated_count()}"
+            f"  •  Không phải TV: {self._non_vietnamese_count()}  •  Đã bỏ qua: {self._skipped_count()}"
+            f"  •  Còn lại: {len(self.rows) - self._annotated_count() - self._non_vietnamese_count() - self._skipped_count()}"
+        )
         self.sentiment.set(row.get("sentiment_gold", ""))
         self.sarcasm.set(row.get("sarcasm_gold", ""))
         self.mixed.set(row.get("mixed_sentiment_gold", ""))
@@ -108,13 +112,16 @@ class Annotator(tk.Tk):
 
     @staticmethod
     def _row_done(row: dict[str, str]) -> bool:
-        return row.get("annotation_status") == "SKIPPED" or bool(
+        return row.get("annotation_status") == "SKIPPED" or row.get("language_vi_gold") == "FALSE" or bool(
             row.get("sentiment_gold") and row.get("sarcasm_gold") and
             row.get("mixed_sentiment_gold") and row.get("language_vi_gold")
         )
 
     def _skipped_count(self) -> int:
         return sum(row.get("annotation_status") == "SKIPPED" for row in self.rows)
+
+    def _non_vietnamese_count(self) -> int:
+        return sum(row.get("language_vi_gold") == "FALSE" for row in self.rows)
 
     def save_current(self) -> bool:
         if not self.language_vi.get():
