@@ -2,17 +2,18 @@
    The :before fallback remains visible if a source thumbnail no longer exists. */
 .content-title-with-thumbnail {
   align-items: center;
-  display: flex;
+  display: grid;
   gap: 1rem;
+  grid-template-columns: 160px minmax(0, 1fr);
   min-width: 0;
   width: 100%;
 }
 
-/* Table rows need a fixed paint box.  Without explicit dimensions a long
-   title can shrink the thumbnail's flex item while its absolutely positioned
-   image remains painted at the old intrinsic size. */
+/* Table rows need a dedicated grid cell and a fixed paint box.  This keeps an
+   absolutely positioned image inside its own thumbnail area beside long titles. */
 .content-title-with-thumbnail .content-thumbnail {
-  flex: 0 0 160px;
+  grid-column: 1;
+  grid-row: 1;
   height: 90px;
   min-height: 90px;
   min-width: 160px;
@@ -20,7 +21,8 @@
 }
 
 .content-title-with-thumbnail > div {
-  flex: 1 1 auto;
+  grid-column: 2;
+  grid-row: 1;
   min-width: 0;
 }
 
@@ -160,15 +162,21 @@
 @media (max-width: 620px) {
   .content-title-with-thumbnail {
     align-items: flex-start;
-    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .content-title-with-thumbnail .content-thumbnail {
-    flex: 0 0 auto;
+    grid-column: 1;
+    grid-row: 1;
     height: 81px;
     min-height: 81px;
     min-width: 144px;
     width: 144px;
+  }
+
+  .content-title-with-thumbnail > div {
+    grid-column: 1;
+    grid-row: 2;
   }
 
   .content-hero-actions {
