@@ -737,21 +737,33 @@ def fetch_content_comments(
         filter_sql += " AND COALESCE(result.mixed_sentiment, FALSE) IS TRUE"
     elif flag_filter == "any":
         filter_sql += " AND (COALESCE(result.sarcasm, FALSE) IS TRUE OR COALESCE(result.mixed_sentiment, FALSE) IS TRUE)"
+    count_filter_sql = ""
+    count_params: list[Any] = [content_id, source_type]
+    if label_filter in {"POS", "NEU", "NEG"}:
+        count_filter_sql += " AND EXISTS (SELECT 1 FROM sentiment_comment_results filtered_result WHERE filtered_result.comment_id = comment.comment_id AND filtered_result.run_id = %s AND filtered_result.final_sentiment = %s)"
+        count_params.extend([selected_run, label_filter])
+    if flag_filter == "sarcasm":
+        count_filter_sql += " AND EXISTS (SELECT 1 FROM sentiment_comment_results filtered_result WHERE filtered_result.comment_id = comment.comment_id AND filtered_result.run_id = %s AND filtered_result.sarcasm IS TRUE)"
+        count_params.append(selected_run)
+    elif flag_filter == "mixed":
+        count_filter_sql += " AND EXISTS (SELECT 1 FROM sentiment_comment_results filtered_result WHERE filtered_result.comment_id = comment.comment_id AND filtered_result.run_id = %s AND filtered_result.mixed_sentiment IS TRUE)"
+        count_params.append(selected_run)
+    elif flag_filter == "any":
+        count_filter_sql += " AND EXISTS (SELECT 1 FROM sentiment_comment_results filtered_result WHERE filtered_result.comment_id = comment.comment_id AND filtered_result.run_id = %s AND (filtered_result.sarcasm IS TRUE OR filtered_result.mixed_sentiment IS TRUE))"
+        count_params.append(selected_run)
     order_by = {
         "newest": "comment.published_at DESC NULLS LAST, comment.like_count DESC, comment.comment_id ASC",
         "likes_desc": "comment.like_count DESC, comment.published_at DESC NULLS LAST, comment.comment_id ASC",
     }.get(sort, "comment.published_at DESC NULLS LAST, comment.like_count DESC, comment.comment_id ASC")
     try:
         total_row = _query_one(
-            """
+            f"""
             SELECT COUNT(*) AS total
             FROM youtube_comments comment
-            LEFT JOIN sentiment_comment_results result
-                ON result.comment_id = comment.comment_id AND result.run_id = %s
             WHERE comment.video_id = %s AND comment.source_type = %s
-            {filter_sql}
+            {count_filter_sql}
             """,
-            [selected_run, content_id, source_type, *filter_params],
+            count_params,
         )
         rows = _query_rows(
             f"""
