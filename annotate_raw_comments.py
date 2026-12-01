@@ -31,6 +31,7 @@ class Annotator(tk.Tk):
         self.sarcasm = tk.StringVar()
         self.mixed = tk.StringVar()
         self.language_vi = tk.StringVar()
+        self.dependent_widgets: list[tk.Widget] = []
         self.text = tk.StringVar()
         self.meta = tk.StringVar()
         self.suggestion = tk.StringVar()
@@ -55,10 +56,10 @@ class Annotator(tk.Tk):
         )
         controls = ttk.Frame(self)
         controls.grid(row=3, column=0, sticky="ew", padx=18, pady=8)
-        self._radio_group(controls, "Sentiment", self.sentiment, SENTIMENTS, 0)
-        self._radio_group(controls, "Sarcasm", self.sarcasm, ("TRUE", "FALSE"), 1)
-        self._radio_group(controls, "Mixed", self.mixed, ("TRUE", "FALSE"), 2)
-        self._radio_group(controls, "Tiếng Việt", self.language_vi, ("TRUE", "FALSE"), 3)
+        self._radio_group(controls, "Tiếng Việt", self.language_vi, ("TRUE", "MIXED", "FALSE"), 0, language=True)
+        self._radio_group(controls, "Sentiment", self.sentiment, SENTIMENTS, 1)
+        self._radio_group(controls, "Sarcasm", self.sarcasm, ("TRUE", "FALSE"), 2)
+        self._radio_group(controls, "Mixed", self.mixed, ("TRUE", "FALSE"), 3)
         nav = ttk.Frame(self)
         nav.grid(row=4, column=0, sticky="ew", padx=18, pady=(4, 18))
         ttk.Button(nav, text="← Câu trước", command=self.previous).pack(side="left")
@@ -70,11 +71,16 @@ class Annotator(tk.Tk):
         self.bind("<Control-s>", lambda _event: self.export())
 
     @staticmethod
-    def _radio_group(parent: ttk.Frame, title: str, variable: tk.StringVar, values: tuple[str, ...], column: int) -> None:
+    def _radio_group(self, parent: ttk.Frame, title: str, variable: tk.StringVar, values: tuple[str, ...], column: int, language: bool = False) -> None:
         group = ttk.LabelFrame(parent, text=title)
         group.grid(row=0, column=column, sticky="nw", padx=(0, 12))
         for value in values:
-            ttk.Radiobutton(group, text=value, value=value, variable=variable).pack(anchor="w", padx=8, pady=2)
+            button = ttk.Radiobutton(group, text=value, value=value, variable=variable)
+            button.pack(anchor="w", padx=8, pady=2)
+            if language:
+                variable.trace_add("write", lambda *_args: self._update_dependent_controls())
+            else:
+                self.dependent_widgets.append(button)
 
     def _load_row(self) -> None:
         row = self.rows[self.index]
@@ -85,13 +91,27 @@ class Annotator(tk.Tk):
         self.sarcasm.set(row.get("sarcasm_gold", ""))
         self.mixed.set(row.get("mixed_sentiment_gold", ""))
         self.language_vi.set(row.get("language_vi_gold", ""))
+        self._update_dependent_controls()
+
+    def _update_dependent_controls(self) -> None:
+        enabled = self.language_vi.get() in {"TRUE", "MIXED"}
+        state = "normal" if enabled else "disabled"
+        for widget in self.dependent_widgets:
+            widget.configure(state=state)
+        if not enabled:
+            self.sentiment.set("")
+            self.sarcasm.set("")
+            self.mixed.set("")
 
     def _annotated_count(self) -> int:
         return sum(bool(row.get("sentiment_gold") and row.get("sarcasm_gold") and row.get("mixed_sentiment_gold") and row.get("language_vi_gold")) for row in self.rows)
 
     def save_current(self) -> bool:
-        if not all((self.sentiment.get(), self.sarcasm.get(), self.mixed.get(), self.language_vi.get())):
-            messagebox.showwarning("Thiếu nhãn", "Hãy chọn sentiment, sarcasm, mixed và Tiếng Việt.")
+        if not self.language_vi.get():
+            messagebox.showwarning("Thiếu nhãn", "Hãy chọn TRUE, MIXED hoặc FALSE cho Tiếng Việt.")
+            return False
+        if self.language_vi.get() in {"TRUE", "MIXED"} and not all((self.sentiment.get(), self.sarcasm.get(), self.mixed.get())):
+            messagebox.showwarning("Thiếu nhãn", "Câu Việt hoặc Việt-mixed cần chọn sentiment, sarcasm và mixed.")
             return False
         row = self.rows[self.index]
         row.update({"sentiment_gold": self.sentiment.get(), "sarcasm_gold": self.sarcasm.get(), "mixed_sentiment_gold": self.mixed.get(), "language_vi_gold": self.language_vi.get()})
