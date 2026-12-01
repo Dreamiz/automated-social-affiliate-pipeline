@@ -26,7 +26,7 @@ class Annotator(tk.Tk):
         self.title("Raw comment annotator")
         self.geometry("980x650")
         self.rows, self.fields, self.output = rows, fields, output
-        self.index = 0
+        self.index = next((i for i, row in enumerate(rows) if not self._row_done(row)), 0)
         self.sentiment = tk.StringVar()
         self.sarcasm = tk.StringVar()
         self.mixed = tk.StringVar()
@@ -105,6 +105,13 @@ class Annotator(tk.Tk):
 
     def _annotated_count(self) -> int:
         return sum(bool(row.get("sentiment_gold") and row.get("sarcasm_gold") and row.get("mixed_sentiment_gold") and row.get("language_vi_gold")) for row in self.rows)
+
+    @staticmethod
+    def _row_done(row: dict[str, str]) -> bool:
+        return row.get("annotation_status") == "SKIPPED" or bool(
+            row.get("sentiment_gold") and row.get("sarcasm_gold") and
+            row.get("mixed_sentiment_gold") and row.get("language_vi_gold")
+        )
 
     def _skipped_count(self) -> int:
         return sum(row.get("annotation_status") == "SKIPPED" for row in self.rows)
