@@ -64,6 +64,7 @@ class Annotator(tk.Tk):
         nav.grid(row=4, column=0, sticky="ew", padx=18, pady=(4, 18))
         ttk.Button(nav, text="← Câu trước", command=self.previous).pack(side="left")
         ttk.Button(nav, text="Lưu câu", command=self.save_current).pack(side="left", padx=8)
+        ttk.Button(nav, text="Bỏ qua / Chưa rõ", command=self.skip_current).pack(side="left", padx=8)
         ttk.Button(nav, text="Câu sau →", command=self.next).pack(side="left")
         ttk.Button(nav, text="Xuất file mới", command=self.export).pack(side="right")
         self.bind("<Left>", lambda _event: self.previous())
@@ -85,7 +86,7 @@ class Annotator(tk.Tk):
         row = self.rows[self.index]
         self.text.set(row.get("text", ""))
         self.suggestion.set(f"Gợi ý AI tham khảo: {row.get('ai_provisional_label') or '—'} (không tự động dùng)")
-        self.meta.set(f"Câu {self.index + 1} / {len(self.rows)}  •  Đã gán nhãn: {self._annotated_count()}  •  Còn lại: {len(self.rows) - self._annotated_count()}")
+        self.meta.set(f"Câu {self.index + 1} / {len(self.rows)}  •  Đã gán nhãn: {self._annotated_count()}  •  Đã bỏ qua: {self._skipped_count()}  •  Còn lại: {len(self.rows) - self._annotated_count() - self._skipped_count()}")
         self.sentiment.set(row.get("sentiment_gold", ""))
         self.sarcasm.set(row.get("sarcasm_gold", ""))
         self.mixed.set(row.get("mixed_sentiment_gold", ""))
@@ -105,6 +106,9 @@ class Annotator(tk.Tk):
     def _annotated_count(self) -> int:
         return sum(bool(row.get("sentiment_gold") and row.get("sarcasm_gold") and row.get("mixed_sentiment_gold") and row.get("language_vi_gold")) for row in self.rows)
 
+    def _skipped_count(self) -> int:
+        return sum(row.get("annotation_status") == "SKIPPED" for row in self.rows)
+
     def save_current(self) -> bool:
         if not self.language_vi.get():
             messagebox.showwarning("Thiếu nhãn", "Hãy chọn TRUE, MIXED hoặc FALSE cho Tiếng Việt.")
@@ -116,6 +120,16 @@ class Annotator(tk.Tk):
         row.update({"sentiment_gold": self.sentiment.get(), "sarcasm_gold": self.sarcasm.get(), "mixed_sentiment_gold": self.mixed.get(), "language_vi_gold": self.language_vi.get()})
         self._load_row()
         return True
+
+    def skip_current(self) -> None:
+        row = self.rows[self.index]
+        row["annotation_status"] = "SKIPPED"
+        row["annotation_notes"] = "Chưa đủ ngữ cảnh hoặc không giải mã được câu."
+        if self.index < len(self.rows) - 1:
+            self.index += 1
+            self._load_row()
+        else:
+            self._load_row()
 
     def next(self) -> None:
         if not self.save_current(): return
@@ -135,6 +149,7 @@ class Annotator(tk.Tk):
         if not output: return
         fields = list(self.fields)
         if "language_vi_gold" not in fields: fields.append("language_vi_gold")
+        if "annotation_status" not in fields: fields.append("annotation_status")
         with Path(output).open("w", encoding="utf-8-sig", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
             writer.writeheader()
