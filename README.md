@@ -607,9 +607,10 @@ Kết quả sẽ nằm ở `outputs/qwen3-4b_uit_qlora/`.
 
 ### So sánh công bằng hai cascade trên Colab
 
-Để quyết định có cần giữ Qwen3-1.7B hay dùng Qwen3-4B trực tiếp sau PhoBERT,
-dùng [hướng dẫn Colab](docs/COLAB_CASCADE_COMPARISON.md). Script
-`evaluate_cascade_variants.py` dùng cùng UIT-VSFC test split, cùng router/rule
+Để quyết định có cần giữ Qwen3-1.7B hay dùng Qwen3-4B trực tiếp sau PhoBERT
+trên raw YouTube comments, dùng [hướng dẫn Colab](docs/COLAB_CASCADE_COMPARISON.md).
+Điền nhãn người vào `sentiment_gold` trước khi chạy. Script
+`evaluate_cascade_variants.py` dùng cùng raw comment set, cùng router/rule
 baseline và cùng prompt label-only; nó xuất accuracy, macro-F1 và confusion
 matrix riêng cho PhoBERT-only, PhoBERT→Qwen1.7B và PhoBERT→Qwen4B.
 

@@ -51,7 +51,7 @@
 | PhoBERT fine-tune | Đã hoàn thành | Fine-tune trên UIT-VSFC; benchmark test người gán nhãn có accuracy **93,84%**, macro-F1 **82,67%**. |
 | Qwen3-1.7B + LoRA | Đã tích hợp | Dùng cho nhóm câu khó do cascade chọn; không được phép chặn bước review mạnh hơn. |
 | Qwen3-4B QLoRA review | Đã tích hợp | Adapter local tồn tại, review bắt buộc toàn bộ câu khó đi qua Qwen1.7B khi `QWEN_REVIEW=1`. |
-| So sánh Qwen 1.7B / 4B | Đã có evaluator, chờ chạy Colab | `evaluate_cascade_variants.py` so sánh hai cascade độc lập trên cùng test split/router/prompt; chưa được báo metric trước khi chạy toàn bộ UIT-VSFC test. |
+| So sánh Qwen 1.7B / 4B | Đã có evaluator, chờ nhãn raw comments | `evaluate_cascade_variants.py` nhận `sentiment_gold` từ raw YouTube holdout và so sánh ba cấu hình trên cùng tập/router/prompt; chưa được báo metric khi chưa có nhãn người. |
 | Rule ngữ cảnh | Đã có | Rule hiện tại xác định tín hiệu sarcasm, mixed sentiment và NEU dạng câu hỏi/thông tin; các tín hiệu này là audit flag, không phải nhãn cảm xúc thứ tư/thứ năm. Phương án thêm Context Detector đang được cân nhắc, chưa phải luồng chạy mặc định. |
 | Purchase intent | ⚠️ Có code/schema, **chưa chạy trong lượt mẫu gần nhất** | Phân loại `READY_TO_BUY`, `CONSIDERING`, `RESEARCHING`, `NO_INTENT`; cần chạy sau khi NLP hoàn tất. |
 | Content RAG / Affiliate | ⚠️ Đã có code/schema, **chưa chạy trên NLP run thật gần nhất** | Tạo `ContentRagProfile` từ title/description/category và truy xuất product catalog có `matched_terms`/provenance. Transcript là input tùy chọn, chưa có crawler transcript. Catalog có thể do Admin quản trị hoặc đồng bộ an toàn từ AccessTrade Publisher API; chưa thực hiện live sync vì chưa cấu hình Access Key. |

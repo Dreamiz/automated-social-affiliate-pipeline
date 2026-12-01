@@ -7,9 +7,13 @@ train**:
 2. PhoBERT fine-tuned → Qwen3-4B + QLoRA fine-tuned.
 
 `evaluate_cascade_variants.py` giữ nguyên router/rule `baseline` và dùng cùng
-prompt label-only UIT-VSFC cho cả hai Qwen. Khi router không đánh dấu câu khó,
-cả hai cascade giữ nhãn PhoBERT; khi router đánh dấu, mỗi Qwen chạy độc lập trên
+prompt label-only cho cả hai Qwen. Khi router không đánh dấu câu khó, cả hai
+cascade giữ nhãn PhoBERT; khi router đánh dấu, mỗi Qwen chạy độc lập trên
 chính câu đó. Qwen3-1.7B không gửi nhãn sang Qwen3-4B trong phép đo này.
+
+Đối với mục tiêu của đồ án, dùng **raw YouTube comments** và cột
+`sentiment_gold` do người gán nhãn. Không dùng `final_sentiment` của pipeline
+làm ground truth.
 
 ## Chuẩn bị Colab
 
@@ -36,22 +40,34 @@ Copy ba artifact đã fine-tune từ Drive về đúng đường dẫn project. 
 !cp -r /content/drive/MyDrive/AutomatedPipelineSystem/outputs/phobert_uit_vsfc_finetuned/. outputs/phobert_uit_vsfc_finetuned/
 ```
 
+## Gán nhãn raw comments trước khi đo
+
+File đã tạo trước đó là:
+
+```text
+outputs/evaluation/evaluation_raw_200_annotation.csv
+```
+
+Điền `sentiment_gold` cho từng dòng bằng đúng một trong `POS`, `NEU`, `NEG`.
+Không xem hoặc copy nhãn dự đoán của model vào cột này.
+
 ## Chạy và đọc kết quả
 
 Chạy smoke test trước:
 
 ```python
-!python evaluate_cascade_variants.py --max-test 10
+!python evaluate_cascade_variants.py --dataset outputs/evaluation/evaluation_raw_200_annotation.csv --max-test 10
 ```
 
 Sau đó chạy đầy đủ 3.166 dòng test và lưu lại vào Drive:
 
 ```python
-!python evaluate_cascade_variants.py
+!python evaluate_cascade_variants.py --dataset outputs/evaluation/evaluation_raw_200_annotation.csv
 !cp -r outputs/cascade_variant_evaluation /content/drive/MyDrive/AutomatedPipelineSystem/outputs/
 ```
 
-`cascade_variant_report.json` gồm baseline PhoBERT và hai cascade, mỗi cái có
+`cascade_variant_report.json` gồm baseline PhoBERT và hai cascade trên raw
+YouTube comments, mỗi cái có
 **accuracy**, **macro-F1** và confusion matrix. Ưu tiên Macro-F1 khi POS/NEG/NEU
 không cân bằng. Chỉ giữ Qwen3-4B khi cải thiện đủ rõ trên cả Macro-F1 hoặc lớp
 khó trong confusion matrix, đồng thời chi phí/thời gian inference chấp nhận được.

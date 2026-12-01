@@ -1,8 +1,8 @@
 """Compare two Qwen adapters behind the identical PhoBERT/rule router.
 
-This evaluator uses an untouched labelled CSV (normally UIT-VSFC_test.csv),
-runs PhoBERT once, then compares these independent alternatives on exactly the
-same routed rows: PhoBERT->Qwen3-1.7B+LoRA and PhoBERT->Qwen3-4B+QLoRA.
+This evaluator accepts an independently human-labelled raw YouTube comment CSV
+or UIT-VSFC_test.csv, runs PhoBERT once, then compares both alternatives on
+exactly the same routed rows.
 """
 
 from __future__ import annotations
@@ -38,10 +38,13 @@ def normalise_label(value: object) -> str:
 def load_labelled_rows(path: Path, limit: int = 0) -> list[dict[str, str]]:
     with path.open("r", newline="", encoding="utf-8-sig") as handle:
         rows = list(csv.DictReader(handle))
-    selected = [
-        {"text": str(row.get("text") or "").strip(), "gold_label": normalise_label(row.get("label"))}
-        for row in rows
-    ]
+    selected = []
+    for row in rows:
+        gold = row.get("sentiment_gold") or row.get("human_sentiment") or row.get("label")
+        selected.append({
+            "text": str(row.get("text") or "").strip(),
+            "gold_label": normalise_label(gold),
+        })
     selected = [row for row in selected if row["text"] and row["gold_label"] in LABELS]
     return selected[:limit] if limit else selected
 
