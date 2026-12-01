@@ -34,6 +34,7 @@ class Annotator(tk.Tk):
         self.dependent_widgets: list[tk.Widget] = []
         self.text = tk.StringVar()
         self.meta = tk.StringVar()
+        self.stats = tk.StringVar()
         self.suggestion = tk.StringVar()
         self._build()
         self._load_row()
@@ -46,6 +47,9 @@ class Annotator(tk.Tk):
         )
         ttk.Label(self, textvariable=self.suggestion, foreground="#666").grid(
             row=1, column=0, sticky="w", padx=18, pady=4
+        )
+        ttk.Label(self, textvariable=self.stats, foreground="#465a73").grid(
+            row=1, column=0, sticky="e", padx=18, pady=4
         )
         text_frame = ttk.LabelFrame(self, text="Raw comment")
         text_frame.grid(row=2, column=0, sticky="nsew", padx=18, pady=8)
@@ -91,6 +95,11 @@ class Annotator(tk.Tk):
             f"  •  Không phải TV: {self._non_vietnamese_count()}  •  Đã bỏ qua: {self._skipped_count()}"
             f"  •  Còn lại: {len(self.rows) - self._annotated_count() - self._non_vietnamese_count() - self._skipped_count()}"
         )
+        self.stats.set(
+            f"POS: {self._sentiment_count('POS')}  •  NEU: {self._sentiment_count('NEU')}  •  "
+            f"NEG: {self._sentiment_count('NEG')}  •  Sarcasm: {self._flag_count('sarcasm_gold')}  •  "
+            f"Mixed sentiment: {self._flag_count('mixed_sentiment_gold')}"
+        )
         self.sentiment.set(row.get("sentiment_gold", ""))
         self.sarcasm.set(row.get("sarcasm_gold", ""))
         self.mixed.set(row.get("mixed_sentiment_gold", ""))
@@ -122,6 +131,12 @@ class Annotator(tk.Tk):
 
     def _non_vietnamese_count(self) -> int:
         return sum(row.get("language_vi_gold") == "FALSE" for row in self.rows)
+
+    def _sentiment_count(self, label: str) -> int:
+        return sum(row.get("sentiment_gold") == label for row in self.rows)
+
+    def _flag_count(self, field: str) -> int:
+        return sum(row.get(field) == "TRUE" for row in self.rows)
 
     def save_current(self) -> bool:
         if not self.language_vi.get():
