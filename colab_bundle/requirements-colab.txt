@@ -1,0 +1,10 @@
+numpy
+pandas
+scikit-learn
+transformers
+peft
+bitsandbytes
+torch
+underthesea
+python-dotenv
+psycopg2-binary

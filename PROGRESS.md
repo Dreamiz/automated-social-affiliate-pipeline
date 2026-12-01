@@ -378,3 +378,12 @@ kênh cùng product pipeline trừ khi chủ động cấp quota cho discovery.
 - Cấu hình deployment: `render.yaml`, `docker-compose.yml`
 - Báo cáo model/run: `outputs/*.json`
 
+## 2026-12-01 — Cascade failure-mode audit and rule/prompt hardening
+
+- Audited the latest persisted run `render-vn-20261130T231222`: 42,752 Vietnamese comments, final NEG 17,105, NEU 9,897, POS 15,750; Qwen4B review succeeded for 15,872/15,873 candidates.
+- Identified three main causes of the apparent negative skew: missed Vietnamese conversational questions without `?`, the over-broad `nóng` cue, and Qwen4B retaining NEG for information-seeking comments.
+- Expanded `sentiment_review_rules.py` question patterns and narrowed the heat-related negative cue.
+- Strengthened the contextual Qwen4B prompt to prioritize NEU for rule-confirmed information requests without explicit affect.
+- Added regression tests; targeted cascade/rule suite: **32 passed**.
+- Full production re-run is still required; old persisted rows remain unchanged for reproducibility.
+

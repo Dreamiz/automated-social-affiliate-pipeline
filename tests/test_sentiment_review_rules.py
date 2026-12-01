@@ -164,3 +164,34 @@ def test_candidate_profile_does_not_treat_hay_as_positive_when_it_means_or():
     assert result.sarcasm_label == "FALSE"
     assert not result.positive_evidence
     assert result.information_request_override_eligible is True
+
+
+def test_conversational_question_without_question_mark_is_neutral():
+    result = analyse_review_rules(
+        "Mùa đông cũng mang phơi giá à bạn",
+        phobert_label="NEG",
+        phobert_score=0.9,
+        qwen_label="NEG",
+    )
+    assert result.information_request_label == "TRUE"
+    assert result.information_request_override_eligible is True
+
+
+def test_hay_sao_question_without_question_mark_is_neutral():
+    result = analyse_review_rules(
+        "Cho mình hỏi bước tiếp theo mới để cây vào hay sao ạ",
+        phobert_label="NEG",
+        phobert_score=0.9,
+        qwen_label="NEG",
+    )
+    assert result.information_request_label == "TRUE"
+    assert result.information_request_override_eligible is True
+
+
+def test_weather_heat_is_not_negative_cue():
+    result = analyse_review_rules(
+        "Nếu mùa hè nóng quá thì để chỗ râm mát thôi",
+        phobert_label="NEG",
+        phobert_score=0.9,
+    )
+    assert not result.negative_evidence

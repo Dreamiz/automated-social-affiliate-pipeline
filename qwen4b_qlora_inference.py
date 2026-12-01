@@ -67,6 +67,8 @@ def build_contextual_review_parts(
         "Sarcasm có thể là lời khen/cảm ơn đi cùng lỗi hoặc kết quả tiêu cực.",
         "Mixed sentiment chỉ khi có đánh giá tích cực và tiêu cực thật sự.",
         "Câu hỏi hoặc xin thông tin không có khen/chê rõ ràng là NEU.",
+        "Nếu information_request=TRUE và không có bằng chứng cảm xúc rõ ràng, bắt buộc chọn NEU; không suy diễn NEG từ các từ mô tả sự việc như nóng, sai, thiếu hoặc không hiện.",
+        "Các đuôi hội thoại như 'à bạn', 'hay sao ạ', 'đúng không', 'nhỉ' vẫn có thể là câu hỏi dù không có dấu hỏi.",
         "Tín hiệu rule chỉ là gợi ý, không phải nhãn đúng:",
         f"- sarcasm={sarcasm_signal}" + (f"; evidence={sarcasm_evidence}" if sarcasm_evidence else ""),
         f"- mixed_sentiment={mixed_signal}" + (f"; evidence={mixed_evidence}" if mixed_evidence else ""),

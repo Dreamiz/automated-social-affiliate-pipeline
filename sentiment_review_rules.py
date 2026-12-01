@@ -50,7 +50,7 @@ NEGATIVE_CUES = (
     "tệ", "dở", "xấu", "chán", "thất vọng", "khó chịu", "hỏng", "lỗi",
     "sai", "không đúng", "không giống", "không xem được", "không dùng được",
     "không hiểu", "khó hiểu", "chậm", "lag", "đơ", "đứng máy", "giật",
-    "yếu", "nóng", "ồn", "mờ", "rác", "lừa đảo", "quá mắc", "đắt",
+    "yếu", "nóng máy", "nóng ran", "nóng bất thường", "ồn", "mờ", "rác", "lừa đảo", "quá mắc", "đắt",
     "trễ", "giao sai", "thiếu", "phàn nàn", "bất cập", "tệ hại", "vô dụng",
     "không hài lòng", "quá nhiều quảng cáo", "mất tiền", "không đáng",
 )
@@ -72,6 +72,10 @@ INFORMATION_QUESTION_PATTERNS = (
     r"\b(?:có phải|phải không|được không)\b",
     r"\b(?:có|còn).{0,35}\b(?:không|ko|k)\b",
     r"\b(?:đã|chưa)\s*(?:\?|$)",
+    # Vietnamese social comments often omit ``?`` and close a question with
+    # a conversational particle instead.
+    r"\b(?:hay sao|đúng không|phải không|à bạn|ạ bạn|nhỉ|hả)\b",
+    r"\b(?:cho mình hỏi|mình hỏi|xin hỏi|cho hỏi|hỏi thật)\b",
 )
 
 INFORMATION_REQUEST_PATTERNS = (
