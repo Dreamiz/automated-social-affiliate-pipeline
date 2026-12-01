@@ -38,6 +38,15 @@
   NLP run mới thì dashboard mới phản ánh việc loại comment không phải tiếng
   Việt; không diễn giải lại kết quả cũ như thể đã qua LID.
 
+### Dọn dẹp an toàn 01/12/2026
+
+- Đã chạy audit tĩnh lại toàn bộ source/configuration/workflow. Chỉ xóa
+  `qwen4b_api.py`: wrapper tương thích không có import, lệnh, test, README,
+  Airflow hay cấu hình nào tham chiếu; Qwen4B đang dùng
+  `qwen4b_qlora_inference.py` trong pipeline. Các file khác thiếu bằng chứng
+  loại bỏ an toàn đều được giữ để bảo toàn tái lập, training/evaluation và
+  tài liệu bảo vệ.
+
 ## 1. Tóm tắt hiện trạng
 
 | Hạng mục | Trạng thái | Bằng chứng / ghi chú |
