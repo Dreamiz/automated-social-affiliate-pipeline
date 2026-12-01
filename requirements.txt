@@ -94,6 +94,7 @@ urllib3==2.5.0
 uvicorn==0.38.0
 Werkzeug==3.1.3
 peft==0.18.0
+fasttext-community==0.11.9
 
 # Django dashboard, purchase-intent and affiliate recommendation service.
 Django==5.2.9

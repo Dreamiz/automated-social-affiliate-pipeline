@@ -39,6 +39,10 @@ channels_info.json
 *.zip
 *.exe
 
+# Downloaded fastText language-identification weights are reproducible from
+# scripts/download_language_id_model.py and must not be versioned as source.
+/models/language_id/*.ftz
+
 # Personal/local report exports are preserved locally, not pushed by default.
 /2374802010413_BaoCao.pdf
 /Anh_HuongLuyen_MoHinh_Bang_GPU_T4.docx

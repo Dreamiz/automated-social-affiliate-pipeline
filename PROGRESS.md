@@ -1,6 +1,6 @@
 # Tiến độ đồ án
 
-> Cập nhật: 30/11/2026 (Asia/Ho_Chi_Minh)
+> Cập nhật: 01/12/2026 (Asia/Ho_Chi_Minh)
 > Phạm vi: hệ thống thu thập dữ liệu YouTube tiếng Việt, phân tích cảm xúc,
 > purchase intent, gợi ý affiliate và dashboard. Tài liệu này là **trạng thái
 > kiểm chứng được từ source, cấu hình và artefact hiện có**; không xem
@@ -23,6 +23,19 @@
 - Giao diện admin/dashboard đang có bản source mới: logo biểu đồ, footer và
   radio sáng/tối thống nhất; cần xác minh bản Render sau khi deploy commit.
 
+### Cập nhật tính toàn vẹn ngôn ngữ 01/12/2026
+
+- Đã thay bộ lọc heuristic tiếng Việt bằng tầng **fastText `lid.176.ftz`**
+  chạy trước PhoBERT. Chỉ comment có top-label `vi` và confidence đạt ngưỡng
+  cấu hình (mặc định `0,70`) mới được suy luận sentiment.
+- Mỗi quyết định đều được lưu cùng `language_label`, `language_confidence`,
+  `language_source`, `language_reason`; file audit độc lập
+  `outputs/language_id_audit_<run_id>.csv` giữ cả comment bị loại. Model nhị
+  phân không đưa vào Git; script tải và checksum kích thước cho phép tái lập.
+- Các kết quả NLP đã có trên Render được tạo **trước tầng LID này**. Cần chạy
+  NLP run mới thì dashboard mới phản ánh việc loại comment không phải tiếng
+  Việt; không diễn giải lại kết quả cũ như thể đã qua LID.
+
 ## 1. Tóm tắt hiện trạng
 
 | Hạng mục | Trạng thái | Bằng chứng / ghi chú |
@@ -32,6 +45,7 @@
 | Đồng bộ comment theo trạng thái | Đã điều chỉnh trong source, chờ lượt quota kế tiếp | Comment worker chỉ chọn content chưa `backfill_completed`, tiếp tục bằng `next_page_token` và ưu tiên view cao trong từng Channel. Video có 11.383 comment trong kiểm tra UI chưa có crawl state nên đang hiển thị 0; không coi đó là dữ liệu YouTube đã hết comment. |
 | Discovery kênh | Đã chạy riêng, có lọc VN | `channel_discovery.py` vẫn tách khỏi product pipeline; worker hiện chỉ lưu bản ghi có `snippet.country = VN`. Lượt 26/11/2026 đã dùng 4.949/5.000 discovery units và tự dừng trước khi vượt ngân sách. |
 | PostgreSQL / ELT | Đã có | Dữ liệu kênh, nội dung, bình luận, crawl state, quota ledger và kết quả NLP được lưu có dấu vết. |
+| Nhận diện ngôn ngữ | Đã tích hợp, chờ run mới | fastText `lid.176.ftz` là gate CPU trước PhoBERT; chỉ `vi` đủ confidence mới đi tiếp, đồng thời có audit CSV/payload. |
 | PhoBERT fine-tune | Đã hoàn thành | Fine-tune trên UIT-VSFC; benchmark test người gán nhãn có accuracy **93,84%**, macro-F1 **82,67%**. |
 | Qwen3-1.7B + LoRA | Đã tích hợp | Dùng cho nhóm câu khó do cascade chọn; không được phép chặn bước review mạnh hơn. |
 | Qwen3-4B QLoRA review | Đã tích hợp | Adapter local tồn tại, review bắt buộc toàn bộ câu khó đi qua Qwen1.7B khi `QWEN_REVIEW=1`. |
@@ -50,7 +64,7 @@ vận hành production. Luồng đã có trong source là:
 
 ```text
 YouTube API → PostgreSQL raw/crawl state
-  → lọc tiếng Việt → PhoBERT
+  → fastText Language ID (`vi` + confidence threshold) → PhoBERT
   → [câu khó] Qwen3-1.7B + LoRA → Qwen3-4B QLoRA review
   → Context Rules → Final POS / NEU / NEG + flags
   → PostgreSQL versioned run → Purchase Intent
@@ -79,16 +93,17 @@ một lượt chạy tổng thể hoàn chỉnh. Không được bỏ qua các b
 | ---: | --- | --- | --- |
 | 1 | YouTube metadata: Video/Short | Có script và dữ liệu | Có dữ liệu đầu vào hợp lệ cho run cần chốt. |
 | 2 | Crawl bình luận | Có script và dữ liệu | Bình luận đã có trong PostgreSQL, ưu tiên kênh `country = VN`. |
-| 3 | PhoBERT fine-tune | ✅ Đã chạy | Có prediction và confidence cho corpus. |
-| 4 | Context rules: sarcasm/mixed/NEU information | ✅ Đã chạy trong NLP cascade | Cờ được lưu cùng kết quả POS/NEU/NEG. |
-| 5 | Qwen3-1.7B + LoRA → Qwen3-4B review | ✅ Đã chạy trong NLP cascade | Câu khó đi qua đủ hai tầng và không có lỗi inference. |
-| 6 | Lưu NLP vào database đích | ⚠️ **CẦN XÁC MINH** | `sentiment_analysis_runs.status = COMPLETED` trên PostgreSQL Render. |
-| 7 | Purchase intent | ❌ **CHƯA CHẠY Ở LƯỢT MẪU GẦN NHẤT** | Chạy `python manage.py process_purchase_intent` sau khi có NLP completed. |
-| 8 | AccessTrade catalog sync (tùy chọn) | ⚠️ **ĐÃ TÍCH HỢP, CHƯA LIVE SYNC** | Cấu hình `ACCESSTRADE_ACCESS_KEY`, test `sync_accesstrade_catalog --dry-run`, rồi bật `ACCESSTRADE_CATALOG_SYNC_ENABLED=1` nếu muốn Airflow gọi API trước intent. |
-| 9 | Content Profile + RAG retrieval | ❌ **CHƯA CHẠY TRÊN RUN THẬT** | Có bản ghi `ContentRagProfile`/`ContentRagRecommendation` với evidence; không coi transcript tồn tại nếu chưa nạp. |
-| 10 | Affiliate recommendation | ❌ **CHƯA XÁC MINH** | Catalog active có URL thật hoặc record AccessTrade đã sync và có bản ghi `AffiliateRecommendation` nối với intent + RAG. |
-| 11 | Dashboard cuối | ⚠️ **CHƯA XÁC MINH ĐỦ CHUỖI** | Chọn một Video/Short và thấy sentiment → intent → RAG → recommendation từ cùng run. |
-| 12 | Airflow orchestration | ❌ **CHƯA VẬN HÀNH LIÊN TỤC** | DAG chạy được, GPU worker thực thi NLP, catalog sync (nếu bật), retry/email alert hoạt động. |
+| 3 | FastText language ID | ✅ Đã tích hợp, **chưa áp dụng cho run cũ** | Audit phải ghi nhãn/confidence/reason; chỉ `vi` đủ ngưỡng được qua. |
+| 4 | PhoBERT fine-tune | ✅ Đã chạy | Có prediction và confidence cho corpus đã qua LID. |
+| 5 | Context rules: sarcasm/mixed/NEU information | ✅ Đã chạy trong NLP cascade | Cờ được lưu cùng kết quả POS/NEU/NEG. |
+| 6 | Qwen3-1.7B + LoRA → Qwen3-4B review | ✅ Đã chạy trong NLP cascade | Câu khó đi qua đủ hai tầng và không có lỗi inference. |
+| 7 | Lưu NLP vào database đích | ⚠️ **CẦN CHẠY LẠI SAU LID** | `sentiment_analysis_runs.status = COMPLETED` trên PostgreSQL Render. |
+| 8 | Purchase intent | ❌ **CHƯA CHẠY Ở LƯỢT MẪU GẦN NHẤT** | Chạy `python manage.py process_purchase_intent` sau khi có NLP completed. |
+| 9 | AccessTrade catalog sync (tùy chọn) | ⚠️ **ĐÃ TÍCH HỢP, CHƯA LIVE SYNC** | Cấu hình `ACCESSTRADE_ACCESS_KEY`, test `sync_accesstrade_catalog --dry-run`, rồi bật `ACCESSTRADE_CATALOG_SYNC_ENABLED=1` nếu muốn Airflow gọi API trước intent. |
+| 10 | Content Profile + RAG retrieval | ❌ **CHƯA CHẠY TRÊN RUN THẬT** | Có bản ghi `ContentRagProfile`/`ContentRagRecommendation` với evidence; không coi transcript tồn tại nếu chưa nạp. |
+| 11 | Affiliate recommendation | ❌ **CHƯA XÁC MINH** | Catalog active có URL thật hoặc record AccessTrade đã sync và có bản ghi `AffiliateRecommendation` nối với intent + RAG. |
+| 12 | Dashboard cuối | ⚠️ **CHƯA XÁC MINH ĐỦ CHUỖI** | Chọn một Video/Short và thấy sentiment → intent → RAG → recommendation từ cùng run. |
+| 13 | Airflow orchestration | ❌ **CHƯA VẬN HÀNH LIÊN TỤC** | DAG chạy được, GPU worker thực thi NLP, catalog sync (nếu bật), retry/email alert hoạt động. |
 
 ### Checklist bắt buộc trước khi gọi là “mô hình tổng đã chạy xong”
 

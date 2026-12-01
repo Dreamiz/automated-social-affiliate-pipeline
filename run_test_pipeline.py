@@ -15,7 +15,12 @@ from sarcasm import (
     release_phobert_resources,
 )
 
-from test_qwen_api import analyze_with_qwen, is_vietnamese_text
+from test_qwen_api import analyze_with_qwen
+from language_identification import (
+    LanguageIdentifierUnavailable,
+    classify_for_vietnamese_nlp,
+    configured_model_path,
+)
 from qwen_lora_inference import QwenLoRAAnalyzer
 from qwen4b_qlora_inference import Qwen4BQLoRAAnalyzer
 from sentiment_review_rules import (
@@ -69,6 +74,7 @@ def _code_fingerprint() -> str:
         "sentiment_review_rules.py",
         "qwen17_context_rules.py",
         "weak_label_policy.py",
+        "language_identification.py",
     ):
         path = PROJECT_DIR / filename
         digest.update(filename.encode("utf-8"))
@@ -120,6 +126,11 @@ def build_model_manifest() -> dict:
             ),
         },
         "rules": {"profile": RULE_PROFILE},
+        "language_identification": {
+            "enabled": os.getenv("LANGUAGE_ID_ENABLED", "1"),
+            "model_path": str(configured_model_path()),
+            "minimum_confidence": os.getenv("LANGUAGE_ID_MIN_CONFIDENCE", "0.70"),
+        },
     }
 
 
@@ -197,6 +208,10 @@ def save_results(rows: list[dict]):
         "weak_label_reason",
         "weak_label_selection_score",
         "weak_label_eligible_for_training",
+        "language_label",
+        "language_confidence",
+        "language_source",
+        "language_reason",
     ]
 
     with open(
@@ -245,6 +260,22 @@ def save_results(rows: list[dict]):
             ensure_ascii=False,
             indent=2
         )
+
+
+def save_language_id_audit(rows: list[dict], run_id: str) -> Path:
+    """Persist every pre-NLP language decision, including rejected comments."""
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    output_path = OUTPUT_DIR / f"language_id_audit_{run_id}.csv"
+    fields = [
+        "comment_id", "video_id", "channel_id", "source_type", "channel_name", "text",
+        "language_label", "language_confidence", "accepted_for_vietnamese_nlp",
+        "language_source", "language_reason",
+    ]
+    with output_path.open("w", newline="", encoding="utf-8-sig") as file:
+        writer = csv.DictWriter(file, fieldnames=fields, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+    return output_path
 
 
 def save_run_report(report: dict):
@@ -401,17 +432,38 @@ def main():
         )
 
     before_language_filter = len(comment_records)
-    comment_records = [
-        record for record in comment_records
-        if is_vietnamese_text(record["text"])
-    ]
+    language_audit_records: list[dict] = []
+    accepted_comment_records: list[dict] = []
+    try:
+        for record in comment_records:
+            decision = classify_for_vietnamese_nlp(record["text"])
+            enriched_record = {**record, **decision.as_dict()}
+            language_audit_records.append(enriched_record)
+            if decision.accepted_for_vietnamese_nlp:
+                accepted_comment_records.append(enriched_record)
+    except LanguageIdentifierUnavailable as error:
+        raise RuntimeError(
+            "Language identification is enabled but unavailable. "
+            "Do not fall back to the old Vietnamese keyword heuristic."
+        ) from error
+
+    language_label_counts = Counter(
+        str(row["language_label"]) for row in language_audit_records
+    )
+    language_reason_counts = Counter(
+        str(row["language_reason"]) for row in language_audit_records
+    )
+    language_audit_output = None
+    if not DRY_RUN:
+        language_audit_output = save_language_id_audit(language_audit_records, run_id)
+    comment_records = accepted_comment_records
     print(
-        f"Vietnamese language filter: kept {len(comment_records)} / "
-        f"{before_language_filter} comments"
+        f"fastText language-ID filter: kept {len(comment_records)} / "
+        f"{before_language_filter} comments | labels={dict(sorted(language_label_counts.items()))}"
     )
 
     if not comment_records:
-        raise RuntimeError("No Vietnamese comment candidates found in youtube_comments")
+        raise RuntimeError("No Vietnamese comments passed the fastText language-ID gate")
 
     comment_texts = [record["text"] for record in comment_records]
 
@@ -868,6 +920,10 @@ def main():
         },
         "counts": {
             "comments_loaded_from_database": before_language_filter,
+            "language_id_accepted": len(comment_records),
+            "language_id_rejected": before_language_filter - len(comment_records),
+            "language_id_labels": dict(sorted(language_label_counts.items())),
+            "language_id_reasons": dict(sorted(language_reason_counts.items())),
             "vietnamese_comments_processed": len(results),
             "qwen_candidates": len(candidates),
             "qwen1_7b_lora_success": sum(
@@ -906,7 +962,11 @@ def main():
             "end_to_end_comments": per_second(len(results), total_before_report),
         },
         "outputs": (
-            {"csv": str(CSV_OUTPUT), "json": str(JSON_OUTPUT)}
+            {
+                "csv": str(CSV_OUTPUT),
+                "json": str(JSON_OUTPUT),
+                "language_id_audit": str(language_audit_output),
+            }
             if not DRY_RUN
             else {"note": "dry-run: no output artifacts written"}
         ),

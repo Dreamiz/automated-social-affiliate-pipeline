@@ -429,11 +429,11 @@ def load_comments_from_postgres(
     *,
     required_country: str | None = None,
 ) -> list[dict[str, str | None]]:
-    """Load deduplicated Vietnamese comments with optional channel-country scope.
+    """Load deduplicated comments with optional channel-country scope.
 
-    ``required_country='VN'`` is an SQL-level constraint, rather than a
-    language-only approximation.  Leaving it empty preserves the historical
-    behaviour for callers that intentionally analyse every channel.
+    Language identity is decided by the fastText gate in ``run_test_pipeline``.
+    The old keyword heuristic must not discard records before that model can
+    make and record an auditable decision.
     """
     load_dotenv()
     country = (required_country or "").strip().upper() or None
@@ -519,7 +519,7 @@ def load_comments_from_postgres(
                     pass
                 else:
                     text = raw_text.strip()
-                    if text not in seen_texts and _looks_like_vietnamese(text):
+                    if text not in seen_texts:
                         seen_texts.add(text)
                         selected.append({
                             "comment_id": row[0],
@@ -535,7 +535,7 @@ def load_comments_from_postgres(
                     print(
                         "DB load progress: "
                         f"{rows_read:,}/{total:,} rows | "
-                        f"Vietnamese unique: {len(selected):,} | "
+                        f"Unique candidates: {len(selected):,} | "
                         f"elapsed: {time.perf_counter() - load_started:.2f}s",
                         flush=True,
                     )
@@ -544,13 +544,13 @@ def load_comments_from_postgres(
 
     scope = f"channel.country={country}" if country else "all channel countries"
     print(f"Total comments in database scope ({scope}): {total}")
-    print(f"Vietnamese candidates: {len(selected)}")
+    print(f"Unique comment candidates before language ID: {len(selected)}")
 
     if max_comments is not None:
         selected = selected[:max_comments]
-        print(f"Comments sent to PhoBERT: {len(selected)} (limit={max_comments})")
+        print(f"Comments sent to language ID: {len(selected)} (limit={max_comments})")
     else:
-        print(f"Comments sent to PhoBERT: {len(selected)}")
+        print(f"Comments sent to language ID: {len(selected)}")
     return selected
 
 

@@ -329,7 +329,11 @@ WHERE UPPER(COALESCE(country, '')) = 'VN';
 Pipeline hiện tại:
 
 1. Đọc bình luận từ `youtube_comments`.
-2. Lọc ứng viên tiếng Việt bằng `is_vietnamese_text()` trong `test_qwen_api.py`.
+2. Xác nhận ngôn ngữ bằng fastText `lid.176.ftz` trước PhoBERT; chỉ comment có
+   top-label `vi` và confidence đạt `LANGUAGE_ID_MIN_CONFIDENCE` mới được đi
+   tiếp. Tải model một lần bằng `venv\Scripts\python.exe scripts\download_language_id_model.py`.
+   Mọi quyết định, kể cả comment bị loại, được ghi vào
+   `outputs/language_id_audit_<run_id>.csv`.
 3. Chạy PhoBERT để dự đoán `POS`, `NEG`, `NEU`.
 4. Rule tiền xử lý bắt cấu trúc tương phản, lời khen đi cùng sự cố, sarcasm/mixed và confidence thấp để chọn các câu cần Qwen3-1.7B + LoRA. Có thể tắt tầng này bằng `QWEN_1_7B_ENABLED=0`.
 5. Qwen3-1.7B + LoRA chỉ sinh một nhãn `POS`/`NEG`/`NEU` bằng đúng prompt đã dùng khi fine-tune; nó không bị yêu cầu sinh JSON hay tự khai `sarcasm`/`mixed_sentiment`.
