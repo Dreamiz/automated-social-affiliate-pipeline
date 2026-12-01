@@ -1,0 +1,10 @@
+{
+  "dataset_role": "YOUTUBE_RAW_HOLDOUT_AI_PROVISIONAL_ONLY",
+  "created_at": "2026-12-01T06:29:34.6010478Z",
+  "total_rows": 500,
+  "original_blind_rows": 200,
+  "additional_raw_rows": 300,
+  "sentiment_gold_status": "BLANK_REQUIRES_HUMAN_OR_INDEPENDENT_ANNOTATION",
+  "ai_provisional_label_status": "COPIED_FROM_EXISTING_CASCADE_FOR_REVIEW_ONLY",
+  "warning": "Do not use ai_provisional_label as ground truth for Accuracy/Macro-F1."
+}

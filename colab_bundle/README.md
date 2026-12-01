@@ -7,7 +7,8 @@
 - `qwen_lora_inference.py`, `qwen4b_qlora_inference.py`: inference wrappers.
 - `sarcasm.py`: PhoBERT first-stage inference.
 - `language_identification.py`: language gate used by the first stage.
-- `evaluation_raw_200_annotation.csv`: 200 raw comments. Fill `sentiment_gold` with human labels `POS`, `NEU`, or `NEG` before running.
+- `evaluation_raw_500_annotation.csv`: 500 raw comments. Fill `sentiment_gold` with independent labels `POS`, `NEU`, or `NEG` before running.
+- `evaluation_raw_500_metadata.json`: records that `ai_provisional_label` is for review only and is not ground truth.
 - `requirements-colab.txt`: only the runtime dependencies needed by this evaluator.
 
 ## Required model artifacts
@@ -27,7 +28,7 @@ The base Qwen models are downloaded from Hugging Face by the wrappers. The adapt
 ```python
 !pip install -q -r requirements-colab.txt
 !python evaluate_cascade_variants.py \
-  --dataset evaluation_raw_200_annotation.csv \
+  --dataset evaluation_raw_500_annotation.csv \
   --output-dir cascade_variant_evaluation
 ```
 
