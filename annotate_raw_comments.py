@@ -17,7 +17,7 @@ from tkinter import filedialog, messagebox, ttk
 
 
 SENTIMENTS = ("POS", "NEU", "NEG")
-BOOLEAN_FIELDS = ("sarcasm_gold", "mixed_sentiment_gold", "language_vi_gold")
+BOOLEAN_FIELDS = ("sarcasm_gold", "mixed_sentiment_gold", "language_vi_gold", "spam_gold")
 
 
 class Annotator(tk.Tk):
@@ -27,10 +27,16 @@ class Annotator(tk.Tk):
         self.geometry("980x650")
         self.rows, self.fields, self.output = rows, fields, output
         self.checkpoint_fallback: Path | None = None
+        # Migrate rows completed with the previous schema: Spam was not yet
+        # available, so an existing annotation means Spam=FALSE by default.
+        for row in rows:
+            if self._legacy_row_done(row) and not row.get("spam_gold"):
+                row["spam_gold"] = "FALSE"
         self.index = next((i for i, row in enumerate(rows) if not self._row_done(row)), 0)
         self.sentiment = tk.StringVar()
         self.sarcasm = tk.StringVar()
         self.mixed = tk.StringVar()
+        self.spam = tk.StringVar()
         self.language_vi = tk.StringVar()
         self.dependent_widgets: list[tk.Widget] = []
         self.text = tk.StringVar()
@@ -76,6 +82,7 @@ class Annotator(tk.Tk):
         self._radio_group(controls, "Sentiment", self.sentiment, SENTIMENTS, 1)
         self._radio_group(controls, "Sarcasm", self.sarcasm, ("TRUE", "FALSE"), 2)
         self._radio_group(controls, "Mixed Sentiment", self.mixed, ("TRUE", "FALSE"), 3)
+        self._radio_group(controls, "Spam", self.spam, ("TRUE", "FALSE"), 4)
         nav = ttk.Frame(self)
         nav.grid(row=4, column=0, sticky="ew", padx=18, pady=(4, 18))
         ttk.Button(nav, text="← Câu trước", command=self.previous).pack(side="left")
@@ -116,11 +123,12 @@ class Annotator(tk.Tk):
         self.stats.set(
             f"POS: {self._sentiment_count('POS')}  •  NEU: {self._sentiment_count('NEU')}  •  "
             f"NEG: {self._sentiment_count('NEG')}  •  Sarcasm: {self._flag_count('sarcasm_gold')}  •  "
-            f"Mixed sentiment: {self._flag_count('mixed_sentiment_gold')}"
+            f"Mixed sentiment: {self._flag_count('mixed_sentiment_gold')}  •  Spam: {self._flag_count('spam_gold')}"
         )
         self.sentiment.set(row.get("sentiment_gold", ""))
         self.sarcasm.set(row.get("sarcasm_gold", ""))
         self.mixed.set(row.get("mixed_sentiment_gold", ""))
+        self.spam.set(row.get("spam_gold", ""))
         self.language_vi.set(row.get("language_vi_gold", ""))
         self._update_dependent_controls()
 
@@ -133,15 +141,23 @@ class Annotator(tk.Tk):
             self.sentiment.set("")
             self.sarcasm.set("")
             self.mixed.set("")
+            self.spam.set("FALSE")
 
     def _annotated_count(self) -> int:
-        return sum(bool(row.get("sentiment_gold") and row.get("sarcasm_gold") and row.get("mixed_sentiment_gold") and row.get("language_vi_gold")) for row in self.rows)
+        return sum(bool(row.get("sentiment_gold") and row.get("sarcasm_gold") and row.get("mixed_sentiment_gold") and row.get("language_vi_gold") and row.get("spam_gold")) for row in self.rows)
+
+    @staticmethod
+    def _legacy_row_done(row: dict[str, str]) -> bool:
+        return row.get("annotation_status") == "SKIPPED" or row.get("language_vi_gold") == "FALSE" or bool(
+            row.get("sentiment_gold") and row.get("sarcasm_gold") and
+            row.get("mixed_sentiment_gold") and row.get("language_vi_gold")
+        )
 
     @staticmethod
     def _row_done(row: dict[str, str]) -> bool:
         return row.get("annotation_status") == "SKIPPED" or row.get("language_vi_gold") == "FALSE" or bool(
             row.get("sentiment_gold") and row.get("sarcasm_gold") and
-            row.get("mixed_sentiment_gold") and row.get("language_vi_gold")
+            row.get("mixed_sentiment_gold") and row.get("language_vi_gold") and row.get("spam_gold")
         )
 
     def _skipped_count(self) -> int:
@@ -163,7 +179,7 @@ class Annotator(tk.Tk):
 
     def _write_checkpoint(self) -> None:
         fields = list(self.fields)
-        for field in ("language_vi_gold", "annotation_status"):
+        for field in ("language_vi_gold", "spam_gold", "annotation_status"):
             if field not in fields:
                 fields.append(field)
         self.output.parent.mkdir(parents=True, exist_ok=True)
@@ -195,11 +211,11 @@ class Annotator(tk.Tk):
         if not self.language_vi.get():
             messagebox.showwarning("Thiếu nhãn", "Hãy chọn TRUE, MIXED hoặc FALSE cho Tiếng Việt.")
             return False
-        if self.language_vi.get() in {"TRUE", "MIXED"} and not all((self.sentiment.get(), self.sarcasm.get(), self.mixed.get())):
-            messagebox.showwarning("Thiếu nhãn", "Câu Việt hoặc Việt-mixed cần chọn sentiment, sarcasm và mixed.")
+        if self.language_vi.get() in {"TRUE", "MIXED"} and not all((self.sentiment.get(), self.sarcasm.get(), self.mixed.get(), self.spam.get())):
+            messagebox.showwarning("Thiếu nhãn", "Câu Việt hoặc Việt-mixed cần chọn sentiment, sarcasm, mixed và spam.")
             return False
         row = self.rows[self.index]
-        row.update({"sentiment_gold": self.sentiment.get(), "sarcasm_gold": self.sarcasm.get(), "mixed_sentiment_gold": self.mixed.get(), "language_vi_gold": self.language_vi.get()})
+        row.update({"sentiment_gold": self.sentiment.get(), "sarcasm_gold": self.sarcasm.get(), "mixed_sentiment_gold": self.mixed.get(), "language_vi_gold": self.language_vi.get(), "spam_gold": self.spam.get() or "FALSE"})
         self._write_checkpoint()
         self._load_row()
         return True
@@ -212,6 +228,7 @@ class Annotator(tk.Tk):
             and self.sentiment.get()
             and self.sarcasm.get()
             and self.mixed.get()
+            and self.spam.get()
         )
         if not complete:
             return
@@ -222,6 +239,7 @@ class Annotator(tk.Tk):
                 "sarcasm_gold": self.sarcasm.get(),
                 "mixed_sentiment_gold": self.mixed.get(),
                 "language_vi_gold": language,
+                "spam_gold": self.spam.get() or "FALSE",
             }
         )
         self._write_checkpoint()
@@ -255,6 +273,7 @@ class Annotator(tk.Tk):
         if not output: return
         fields = list(self.fields)
         if "language_vi_gold" not in fields: fields.append("language_vi_gold")
+        if "spam_gold" not in fields: fields.append("spam_gold")
         if "annotation_status" not in fields: fields.append("annotation_status")
         with Path(output).open("w", encoding="utf-8-sig", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
