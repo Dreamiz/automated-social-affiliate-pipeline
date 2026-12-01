@@ -39,3 +39,7 @@ html[data-theme="dark"] .site-header nav a:hover,html[data-theme="dark"] .channe
 html[data-theme="dark"] .flow-strip,html[data-theme="dark"] .model-note,html[data-theme="dark"] .catalog-summary { background:linear-gradient(135deg,#17212d,#2a1a18); border-color:#593b36; }
 html[data-theme="dark"] .flow-strip article + article { border-color:#593b36; }html[data-theme="dark"] th { background:#202c3b; color:#bdc8d6; }html[data-theme="dark"] .bar { background:#364557; }html[data-theme="dark"] .explorer-search input:not([type="checkbox"]),html[data-theme="dark"] .auth-form input { background:#0f1823; border-color:#3a4a5d; color:#edf2f7; }html[data-theme="dark"] .password-toggle { color:#bdc8d6; }html[data-theme="dark"] .password-toggle:hover { background:#3a2422; color:#ff8b81; }html[data-theme="dark"] .theme-toggle { color:#d8e1ec; }html[data-theme="dark"] .content-entry.video-entry { background:linear-gradient(135deg,#17212d,#3a2020); border-color:#693a36; }html[data-theme="dark"] .content-match { background:#3d2920; color:#ffb58f; }
 html[data-theme="dark"] .search-suggestion:hover,html[data-theme="dark"] .search-suggestion[aria-selected="true"] { background:#30201f; }
+
+/* Keep the sticky table header above thumbnail paint layers while the list scrolls. */
+.scroll-table thead { isolation:isolate; position:relative; z-index:5; }
+.scroll-table thead th { z-index:5; }
