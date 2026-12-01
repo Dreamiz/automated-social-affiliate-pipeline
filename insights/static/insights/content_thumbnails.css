@@ -4,6 +4,29 @@
   align-items: center;
   display: flex;
   gap: 1rem;
+  min-width: 0;
+  width: 100%;
+}
+
+/* Table rows need a fixed paint box.  Without explicit dimensions a long
+   title can shrink the thumbnail's flex item while its absolutely positioned
+   image remains painted at the old intrinsic size. */
+.content-title-with-thumbnail .content-thumbnail {
+  flex: 0 0 160px;
+  height: 90px;
+  min-height: 90px;
+  min-width: 160px;
+  width: 160px;
+}
+
+.content-title-with-thumbnail > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.content-title-with-thumbnail .content-link,
+.content-title-with-thumbnail .content-analysis-link {
+  overflow-wrap: anywhere;
 }
 
 .content-thumbnail {
@@ -28,6 +51,7 @@
 }
 
 .content-thumbnail img {
+  display: block;
   height: 100%;
   inset: 0;
   object-fit: cover;
@@ -139,8 +163,11 @@
     flex-direction: column;
   }
 
-  .content-thumbnail {
-    flex-basis: auto;
+  .content-title-with-thumbnail .content-thumbnail {
+    flex: 0 0 auto;
+    height: 81px;
+    min-height: 81px;
+    min-width: 144px;
     width: 144px;
   }
 
