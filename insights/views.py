@@ -43,6 +43,8 @@ CHANNEL_FILTER_OPTIONS = frozenset(("all", "video", "short", "empty", "comments"
 CONTENT_SORT_OPTIONS = frozenset(("newest", "views_desc", "views_asc", "comments_desc", "comments_asc"))
 COMMENT_SORT_OPTIONS = frozenset(("newest", "likes_desc"))
 DISPLAY_LIMIT_OPTIONS = frozenset(("all", "5", "10", "20"))
+COMMENT_LABEL_OPTIONS = frozenset(("all", "POS", "NEU", "NEG"))
+COMMENT_FLAG_OPTIONS = frozenset(("all", "any", "sarcasm", "mixed"))
 
 
 def _intent_metrics(queryset):
@@ -455,11 +457,15 @@ def content_detail(request, source_type: str, content_id: str):
         _enrich_channel_intent_metrics([channel], run_id)
     comment_sort = _requested_choice(request, "comment_sort", COMMENT_SORT_OPTIONS, "newest")
     comment_limit = _requested_choice(request, "comment_limit", DISPLAY_LIMIT_OPTIONS, "all")
+    comment_label = _requested_choice(request, "comment_label", COMMENT_LABEL_OPTIONS, "all")
+    comment_flag = _requested_choice(request, "comment_flag", COMMENT_FLAG_OPTIONS, "all")
     comments_page = fetch_content_comments(
         content_id=content_id,
         source_type=source_type,
         run_id=run_id,
         sort=comment_sort,
+        label_filter=comment_label,
+        flag_filter=comment_flag,
         page=_requested_page(request),
         page_size=_page_size_from_limit(comment_limit),
     )
@@ -501,6 +507,8 @@ def content_detail(request, source_type: str, content_id: str):
         "comment_total_pages": max(1, ceil(comments_page["total"] / comments_page["page_size"])),
         "comment_sort": comment_sort,
         "comment_limit": comment_limit,
+        "comment_label": comment_label,
+        "comment_flag": comment_flag,
         "recommendations": recommendations,
         "chart_data": chart_data,
         "has_sentiment_data": sum(chart_data["sentiment"]["values"]) > 0,

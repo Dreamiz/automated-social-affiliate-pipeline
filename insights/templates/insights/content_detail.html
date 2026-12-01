@@ -82,6 +82,7 @@
     <div><p class="eyebrow">COMMENTS</p><h2>Bình luận và kết quả phân tích</h2></div>
     <span class="table-count">{{ comments|length }} / {{ comments_page.total }} dòng</span>
   </div>
+  <div class="comment-legend" aria-label="Chú giải cờ ngữ cảnh"><span><i class="flag-dot flag-sarcasm"></i> Sarcasm</span><span><i class="flag-dot flag-mixed"></i> Mixed sentiment</span></div>
   <form class="table-controls" method="get" aria-label="Điều khiển danh sách bình luận">
     {% if run_id %}<input type="hidden" name="run_id" value="{{ run_id }}">{% endif %}
     <label class="select-control" for="comment-sort"><span>Sắp xếp</span>
@@ -89,6 +90,12 @@
         <option value="newest"{% if comment_sort == 'newest' %} selected{% endif %}>Bình luận mới nhất</option>
         <option value="likes_desc"{% if comment_sort == 'likes_desc' %} selected{% endif %}>Tương tác cao nhất</option>
       </select>
+    </label>
+    <label class="select-control" for="comment-label"><span>Nhãn</span>
+      <select id="comment-label" name="comment_label"><option value="all"{% if comment_label == 'all' %} selected{% endif %}>Tất cả nhãn</option><option value="POS"{% if comment_label == 'POS' %} selected{% endif %}>Tích cực</option><option value="NEU"{% if comment_label == 'NEU' %} selected{% endif %}>Trung lập</option><option value="NEG"{% if comment_label == 'NEG' %} selected{% endif %}>Tiêu cực</option></select>
+    </label>
+    <label class="select-control" for="comment-flag"><span>Cờ</span>
+      <select id="comment-flag" name="comment_flag"><option value="all"{% if comment_flag == 'all' %} selected{% endif %}>Tất cả cờ</option><option value="any"{% if comment_flag == 'any' %} selected{% endif %}>Có cờ</option><option value="sarcasm"{% if comment_flag == 'sarcasm' %} selected{% endif %}>Sarcasm</option><option value="mixed"{% if comment_flag == 'mixed' %} selected{% endif %}>Mixed</option></select>
     </label>
     <label class="select-control" for="comment-limit"><span>Hiển thị</span>
       <select id="comment-limit" name="comment_limit">
@@ -105,12 +112,12 @@
     <thead><tr><th>Bình luận</th><th>Likes</th><th>Ngày</th><th>Sentiment</th><th>Context</th><th>Purchase intent</th></tr></thead>
     <tbody>
     {% for comment in comments %}
-      <tr>
+      <tr class="{% if comment.sarcasm or comment.mixed_sentiment %}comment-flagged{% endif %}">
         <td class="comment-cell">{{ comment.text }}{% if comment.is_reply %}<small>Reply</small>{% endif %}</td>
         <td>{{ comment.like_count }}</td>
         <td>{% if comment.published_at %}{{ comment.published_at|date:"d/m/Y H:i" }}{% else %}—{% endif %}</td>
         <td><span class="sentiment-pill sentiment-{{ comment.final_label|lower }}">{{ comment.label_display }}</span></td>
-        <td>{% if comment.sarcasm %}<span class="pill review">sarcasm</span>{% endif %}{% if comment.mixed_sentiment %}<span class="pill content-match">mixed</span>{% endif %}{% if not comment.sarcasm and not comment.mixed_sentiment %}<span class="muted">—</span>{% endif %}</td>
+        <td>{% if comment.sarcasm %}<span class="pill review"><span aria-hidden="true">⚑</span> sarcasm</span>{% endif %}{% if comment.mixed_sentiment %}<span class="pill content-match"><span aria-hidden="true">⚑</span> mixed</span>{% endif %}{% if not comment.sarcasm and not comment.mixed_sentiment %}<span class="muted">—</span>{% endif %}</td>
         <td>{% if comment.intent_label %}<strong>{{ comment.intent_label }}</strong><small>score {{ comment.intent_score }}</small>{% else %}<span class="muted">Chờ intent</span>{% endif %}</td>
       </tr>
     {% endfor %}

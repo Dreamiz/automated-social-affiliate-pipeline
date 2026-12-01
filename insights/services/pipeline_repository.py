@@ -716,6 +716,8 @@ def fetch_content_comments(
     source_type: str,
     run_id: str | None,
     sort: str = "newest",
+    label_filter: str = "all",
+    flag_filter: str = "all",
     page: int = 1,
     page_size: int = 50,
 ) -> dict[str, Any]:
@@ -724,6 +726,17 @@ def fetch_content_comments(
     page = max(1, int(page))
     page_size = min(100, max(1, int(page_size)))
     offset = (page - 1) * page_size
+    filter_sql = ""
+    filter_params: list[Any] = []
+    if label_filter in {"POS", "NEU", "NEG"}:
+        filter_sql += " AND COALESCE(result.final_sentiment, '') = %s"
+        filter_params.append(label_filter)
+    if flag_filter == "sarcasm":
+        filter_sql += " AND COALESCE(result.sarcasm, FALSE) IS TRUE"
+    elif flag_filter == "mixed":
+        filter_sql += " AND COALESCE(result.mixed_sentiment, FALSE) IS TRUE"
+    elif flag_filter == "any":
+        filter_sql += " AND (COALESCE(result.sarcasm, FALSE) IS TRUE OR COALESCE(result.mixed_sentiment, FALSE) IS TRUE)"
     order_by = {
         "newest": "comment.published_at DESC NULLS LAST, comment.like_count DESC, comment.comment_id ASC",
         "likes_desc": "comment.like_count DESC, comment.published_at DESC NULLS LAST, comment.comment_id ASC",
@@ -733,9 +746,12 @@ def fetch_content_comments(
             """
             SELECT COUNT(*) AS total
             FROM youtube_comments comment
+            LEFT JOIN sentiment_comment_results result
+                ON result.comment_id = comment.comment_id AND result.run_id = %s
             WHERE comment.video_id = %s AND comment.source_type = %s
+            {filter_sql}
             """,
-            [content_id, source_type],
+            [selected_run, content_id, source_type, *filter_params],
         )
         rows = _query_rows(
             f"""
@@ -752,10 +768,11 @@ def fetch_content_comments(
             LEFT JOIN sentiment_comment_results result
                 ON result.comment_id = comment.comment_id AND result.run_id = %s
             WHERE comment.video_id = %s AND comment.source_type = %s
+            {filter_sql}
             ORDER BY {order_by}
             LIMIT %s OFFSET %s
             """,
-            [selected_run, content_id, source_type, page_size, offset],
+            [selected_run, content_id, source_type, *filter_params, page_size, offset],
         )
     except DatabaseError:
         return {"available": False, "items": [], "total": 0, "page": page, "page_size": page_size, "sort": sort}

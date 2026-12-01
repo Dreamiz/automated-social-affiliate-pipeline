@@ -45,3 +45,6 @@ html[data-theme="dark"] .search-suggestion:hover,html[data-theme="dark"] .search
 .scroll-table thead { isolation:isolate; position:relative; z-index:1; }
 .scroll-table thead th { background:var(--surface); background-clip:padding-box; box-shadow:0 1px 0 var(--line); z-index:1; }
 html[data-theme="dark"] .scroll-table thead th { background:#202c3b; }
+.comment-legend { align-items:center; color:var(--muted); display:flex; flex-wrap:wrap; font-size:.86rem; gap:1rem; margin:-.55rem 0 1rem; }
+.flag-dot { border-radius:50%; display:inline-block; height:.62rem; margin-right:.25rem; width:.62rem; }.flag-sarcasm { background:#e3b341; }.flag-mixed { background:#e36a47; }
+.comment-flagged td:first-child { border-left:4px solid #e3b341; padding-left:calc(1.5rem - 4px); }.comment-flagged .comment-cell::before { color:#e3b341; content:"⚑"; font-size:.85rem; margin-right:.4rem; }
