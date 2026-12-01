@@ -32,7 +32,9 @@ class Annotator(tk.Tk):
         for row in rows:
             if self._legacy_row_done(row) and not row.get("spam_gold"):
                 row["spam_gold"] = "FALSE"
-            if self._legacy_row_done(row) and not row.get("readable_gold"):
+            if row.get("spam_gold") == "TRUE" and not row.get("readable_gold"):
+                row["readable_gold"] = "FALSE"
+            elif self._legacy_row_done(row) and not row.get("readable_gold"):
                 row["readable_gold"] = "TRUE"
         self.index = next((i for i, row in enumerate(rows) if not self._row_done(row)), 0)
         self.sentiment = tk.StringVar()
