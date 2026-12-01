@@ -329,9 +329,12 @@ WHERE UPPER(COALESCE(country, '')) = 'VN';
 Pipeline hiện tại:
 
 1. Đọc bình luận từ `youtube_comments`.
-2. Xác nhận ngôn ngữ bằng fastText `lid.176.ftz` trước PhoBERT; chỉ comment có
-   top-label `vi` và confidence đạt `LANGUAGE_ID_MIN_CONFIDENCE` mới được đi
-   tiếp. Tải model một lần bằng `venv\Scripts\python.exe scripts\download_language_id_model.py`.
+2. Xác nhận ngôn ngữ bằng fastText `lid.176.ftz` trước PhoBERT; comment có
+   top-label `vi` và confidence đạt `LANGUAGE_ID_MIN_CONFIDENCE` được đi tiếp.
+   Khi `LANGUAGE_ID_ALLOW_MIXED_VI=1`, câu code-switching có bằng chứng tiếng
+   Việt đủ mạnh (ví dụ “Đẹp quá, thank you”) cũng được nhận là `vi-mixed`; một
+   từ Việt đơn lẻ hoặc một dự đoán ngoại ngữ confidence cao vẫn bị loại. Tải
+   model một lần bằng `venv\Scripts\python.exe scripts\download_language_id_model.py`.
    Mọi quyết định, kể cả comment bị loại, được ghi vào
    `outputs/language_id_audit_<run_id>.csv`.
 3. Chạy PhoBERT để dự đoán `POS`, `NEG`, `NEU`.
@@ -601,6 +604,14 @@ python import_colab_qwen4b_artifact.py "C:\Users\JUN\Downloads\qwen3-4b_uit_qlor
 ```
 
 Kết quả sẽ nằm ở `outputs/qwen3-4b_uit_qlora/`.
+
+### So sánh công bằng hai cascade trên Colab
+
+Để quyết định có cần giữ Qwen3-1.7B hay dùng Qwen3-4B trực tiếp sau PhoBERT,
+dùng [hướng dẫn Colab](docs/COLAB_CASCADE_COMPARISON.md). Script
+`evaluate_cascade_variants.py` dùng cùng UIT-VSFC test split, cùng router/rule
+baseline và cùng prompt label-only; nó xuất accuracy, macro-F1 và confusion
+matrix riêng cho PhoBERT-only, PhoBERT→Qwen1.7B và PhoBERT→Qwen4B.
 
 ### Qwen3-4B review cho batch YouTube 120 câu
 

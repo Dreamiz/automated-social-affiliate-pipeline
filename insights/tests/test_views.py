@@ -153,6 +153,8 @@ class DashboardViewTests(TestCase):
         assert "Copyright ©2026 Social Affiliate Insights" in body
         assert "Bình luận Video" in body
         assert "Bình luận Short" in body
+        assert "Trạng thái" in body
+        assert "Cảm xúc<br>(Sentiment)" not in body
         assert "Phân tích kênh" in body
         assert 'name="has" value="all"' in body
         assert "Cập nhật catalog" not in body

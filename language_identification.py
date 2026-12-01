@@ -8,6 +8,7 @@ instead of treating a small keyword list as proof that a comment is Vietnamese.
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import asdict, dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -16,6 +17,22 @@ from typing import Any
 
 PROJECT_DIR = Path(__file__).resolve().parent
 DEFAULT_MODEL_PATH = PROJECT_DIR / "models" / "language_id" / "lid.176.ftz"
+VIETNAMESE_DIACRITICS = frozenset(
+    "ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệ"
+    "ìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ"
+)
+# The fallback intentionally contains grammatical and conversational words,
+# rather than sentiment labels alone.  It only exists to preserve code-switched
+# Vietnamese comments when fastText is uncertain or is distracted by a few
+# common English insertions ("ok", "yes", "anyway", ...).
+VIETNAMESE_MIXED_MARKERS = frozenset({
+    "ạ", "à", "àh", "bạn", "bị", "cái", "cảm", "cho", "có", "của",
+    "cũng", "đẹp", "được", "đi", "em", "ghê", "hay", "không", "là",
+    "mà", "mọi", "mình", "này", "nha", "nhé", "nó", "quá", "rất",
+    "rồi", "sao", "thật", "thì", "thôi", "tôi", "vậy", "vì", "với",
+    "yêu", "xem", "đúng",
+})
+TOKEN_RE = re.compile(r"[\wÀ-ỹ]+", re.UNICODE)
 
 
 class LanguageIdentifierUnavailable(RuntimeError):
@@ -48,6 +65,26 @@ def _minimum_confidence() -> float:
     except ValueError:
         value = 0.70
     return min(0.99, max(0.0, value))
+
+
+def _allow_mixed_vietnamese() -> bool:
+    return os.getenv("LANGUAGE_ID_ALLOW_MIXED_VI", "1").strip().lower() not in {
+        "0", "false", "no"
+    }
+
+
+def _mixed_vietnamese_evidence(text: str) -> tuple[bool, int, tuple[str, ...]]:
+    """Return a conservative local-language signal for code-switched text.
+
+    A single token such as ``quá`` must not turn an English sentence into
+    Vietnamese.  We require either several Vietnamese diacritics plus one
+    conversational marker, or two distinct Vietnamese markers.
+    """
+    diacritic_count = sum(character.lower() in VIETNAMESE_DIACRITICS for character in text)
+    tokens = {token.lower() for token in TOKEN_RE.findall(text)}
+    markers = tuple(sorted(tokens.intersection(VIETNAMESE_MIXED_MARKERS)))
+    accepted = (diacritic_count >= 3 and bool(markers)) or len(markers) >= 2
+    return accepted, diacritic_count, markers
 
 
 def configured_model_path() -> Path:
@@ -105,14 +142,33 @@ class FastTextLanguageIdentifier:
                 language_reason="EMPTY_TEXT",
             )
         labels, probabilities = self._load_model().predict(cleaned, k=1)
-        label = str(labels[0]).removeprefix("__label__").lower()
+        raw_label = str(labels[0]).removeprefix("__label__").lower()
+        label = raw_label
         confidence = float(probabilities[0])
         accepted = label == "vi" and confidence >= self.minimum_confidence
+        mixed_evidence, diacritic_count, markers = _mixed_vietnamese_evidence(cleaned)
+        if (
+            not accepted
+            and _allow_mixed_vietnamese()
+            and mixed_evidence
+            # A very certain foreign-language decision should win.  This only
+            # rescues ambiguous/code-switched text, not ordinary English.
+            and confidence < 0.90
+        ):
+            return LanguageDecision(
+                language_label="vi-mixed",
+                language_confidence=round(confidence, 6),
+                accepted_for_vietnamese_nlp=True,
+                language_source="fasttext-lid.176+mixed-vi-evidence",
+                language_reason=(
+                    f"VI_MIXED_OVERRIDE:fasttext={raw_label}:{confidence:.3f};"
+                    f"diacritics={diacritic_count};markers={','.join(markers)}"
+                ),
+            )
         if label != "vi" and confidence >= self.minimum_confidence:
             reason = f"NON_VI_TOP_LABEL:{label}"
         elif label != "vi":
             label = "UNCERTAIN"
-            raw_label = str(labels[0]).removeprefix("__label__")
             reason = f"LOW_CONFIDENCE_TOP_LABEL:{raw_label}:{confidence:.3f}"
         elif not accepted:
             reason = f"VI_BELOW_CONFIDENCE:{confidence:.3f}<{self.minimum_confidence:.3f}"

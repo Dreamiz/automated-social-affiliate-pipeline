@@ -62,6 +62,32 @@ def test_marks_low_confidence_non_vietnamese_as_uncertain_not_verified_non_vi():
 
     decision = identifier.classify("Đẹp quá, thank you")
 
+    assert decision.accepted_for_vietnamese_nlp is True
+    assert decision.language_label == "vi-mixed"
+    assert decision.language_reason.startswith("VI_MIXED_OVERRIDE:fasttext=en")
+
+
+def test_does_not_turn_an_english_sentence_with_one_vietnamese_word_into_vi():
+    identifier = FastTextLanguageIdentifier(
+        model_path=Path("unused.ftz"),
+        minimum_confidence=0.70,
+        model=_FakeModel("en", 0.56),
+    )
+
+    decision = identifier.classify("This video is too quá cool")
+
     assert decision.accepted_for_vietnamese_nlp is False
     assert decision.language_label == "UNCERTAIN"
-    assert decision.language_reason.startswith("LOW_CONFIDENCE_TOP_LABEL:en")
+
+
+def test_does_not_override_a_very_confident_foreign_language_prediction():
+    identifier = FastTextLanguageIdentifier(
+        model_path=Path("unused.ftz"),
+        minimum_confidence=0.70,
+        model=_FakeModel("en", 0.96),
+    )
+
+    decision = identifier.classify("This is very đẹp and good")
+
+    assert decision.accepted_for_vietnamese_nlp is False
+    assert decision.language_label == "en"

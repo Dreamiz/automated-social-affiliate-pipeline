@@ -80,7 +80,7 @@
             <th>Bình luận Short</th>
             <th>Total views</th>
             <th>Subscribers</th>
-            <th>Cảm xúc<br>(Sentiment)</th>
+            <th>Trạng thái</th>
             <th>Intent / affiliate</th>
           </tr>
         </thead>
@@ -104,9 +104,7 @@
             <td>{{ row.short_comment_count }}</td>
             <td>{{ row.total_views }}</td>
             <td>{{ row.subscribers }}</td>
-            <td>
-              <span class="sentiment-pill sentiment-{{ row.final_label|lower }}">{{ row.label_display }}</span>
-            </td>
+            <td aria-label="Trạng thái NLP chưa hiển thị">&mdash;</td>
             <td>
               {% if row.intent_signal_count %}
                 <strong>{{ row.intent_signal_count }}</strong> tín hiệu mua
