@@ -134,6 +134,14 @@
 }
 .password-toggle { top: auto; transform: translateY(-3px); }
 
+/* Keep a traceable NLP run identifier intact.  As an inline block it moves
+   to the next line as one unit instead of splitting at its hyphens. */
+.model-note code {
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
 .detail-stat-grid.detail-stat-grid-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 
 html[data-theme="dark"] .content-scope-card { background: var(--surface); }
