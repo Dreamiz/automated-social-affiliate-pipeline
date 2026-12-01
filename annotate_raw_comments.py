@@ -70,7 +70,6 @@ class Annotator(tk.Tk):
         self.bind("<Right>", lambda _event: self.next())
         self.bind("<Control-s>", lambda _event: self.export())
 
-    @staticmethod
     def _radio_group(self, parent: ttk.Frame, title: str, variable: tk.StringVar, values: tuple[str, ...], column: int, language: bool = False) -> None:
         group = ttk.LabelFrame(parent, text=title)
         group.grid(row=0, column=column, sticky="nw", padx=(0, 12))
