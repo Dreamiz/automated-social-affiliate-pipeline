@@ -19,6 +19,7 @@ urlpatterns = [
     path("catalog/", views.catalog, name="catalog"),
     path("catalog/<int:product_id>/", views.product_detail, name="product_detail"),
     path("api/channels/suggestions/", views.channel_suggestions, name="channel_suggestions"),
+    path("api/catalog/suggestions/", views.product_suggestions, name="product_suggestions"),
     path("api/summary/", views.summary_api, name="summary_api"),
     path("health/", views.health, name="health"),
 ]

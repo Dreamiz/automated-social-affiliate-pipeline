@@ -333,6 +333,22 @@ class DashboardViewTests(TestCase):
         assert response.context["page_obj"].paginator.per_page == 12
         assert response.context["page_obj"].has_next() is True
 
+    def test_product_suggestions_return_catalog_matches(self):
+        product = AffiliateProduct.objects.create(
+            external_id="accesstrade:test:suggestion",
+            name="Bình giữ nhiệt công nghệ",
+            category="technology",
+            merchant="tgdd",
+            product_url="https://thegioididong.com/product/suggestion",
+            price="250000.00",
+        )
+        response = self.client.get(reverse("product_suggestions"), {"q": "bình"})
+        assert response.status_code == 200
+        payload = response.json()
+        match = next(item for item in payload["suggestions"] if item["name"] == product.name)
+        assert match["url"] == reverse("product_detail", args=[product.id])
+        assert match["marketplace"] == "Thế Giới Di Động"
+
     def test_search_scope_limits_intent_and_recommendation_rows_to_matching_channels(self):
         PurchaseIntentAssessment.objects.create(
             run_id="run-search-scope",

@@ -2,8 +2,8 @@
 {% block title %}Affiliate catalog | Social Affiliate Insights{% endblock %}
 {% block content %}
 <section class="hero compact catalog-hero"><div><p class="eyebrow">CONTENT-BASED RECOMMENDATION</p><h1>Affiliate catalog</h1><p>Khám phá sản phẩm theo sàn, nhóm hàng và mức giá. Link mua hàng dùng custom affiliate link đã đồng bộ từ AccessTrade.</p></div></section>
-<form class="catalog-filters" method="get" action="{% url 'catalog' %}">
-  <div class="catalog-search"><label for="catalog-q">Tìm sản phẩm</label><input id="catalog-q" name="q" value="{{ search_query }}" type="search" placeholder="Tên sản phẩm, thương hiệu, từ khóa"></div>
+<form class="catalog-filters" method="get" action="{% url 'catalog' %}" data-product-search data-suggestions-url="{% url 'product_suggestions' %}">
+  <div class="catalog-search"><label for="catalog-q">Tìm sản phẩm</label><span class="search-input-wrap"><input id="catalog-q" name="q" value="{{ search_query }}" type="search" placeholder="Tên sản phẩm, thương hiệu, từ khóa" autocomplete="off" aria-autocomplete="list" aria-controls="product-suggestions" aria-expanded="false"><span id="product-suggestions" class="search-suggestions" role="listbox" aria-label="Gợi ý sản phẩm" hidden></span></span></div>
   <div class="catalog-filter-field"><label for="catalog-marketplace">Sàn</label><select id="catalog-marketplace" name="marketplace"><option value="">Tất cả sàn</option>{% for key in marketplaces %}<option value="{{ key }}" {% if selected_marketplace == key %}selected{% endif %}>{% if key == 'tiktok_shop' %}TikTok Shop{% elif key == 'shopee' %}Shopee{% elif key == 'lazada' %}Lazada{% elif key == 'tiki' %}Tiki{% elif key == 'sendo' %}Sendo{% elif key == 'cellphones' %}CellphoneS{% elif key == 'thegioididong' %}Thế Giới Di Động{% elif key == 'concung' %}Con Cưng{% elif key == 'nguyenkim' %}Nguyễn Kim{% else %}Khác{% endif %}</option>{% endfor %}</select></div>
   <div class="catalog-filter-field"><label for="catalog-gender">Đối tượng</label><select id="catalog-gender" name="gender"><option value="">Tất cả</option><option value="male" {% if selected_gender == 'male' %}selected{% endif %}>Nam</option><option value="female" {% if selected_gender == 'female' %}selected{% endif %}>Nữ</option></select></div>
   <div class="catalog-filter-field"><label for="catalog-category">Loại hàng</label><select id="catalog-category" name="category"><option value="">Tất cả loại hàng</option>{% for value in categories %}<option value="{{ value }}" {% if selected_category == value %}selected{% endif %}>{% if value == 'health_and_beauty' %}Sức khỏe & làm đẹp{% elif value == 'technology' %}Công nghệ{% elif value == 'electronics' %}Điện tử{% elif value == 'fashion' %}Thời trang{% elif value == 'home_and_living' %}Nhà cửa & đời sống{% elif value == 'books' %}Sách & học tập{% elif value == 'baby_and_mother' %}Mẹ & bé{% elif value == 'sports' %}Thể thao{% else %}{{ value|title }}{% endif %}</option>{% endfor %}</select></div>
@@ -22,4 +22,24 @@
 </article>{% empty %}<p class="empty-state">Không tìm thấy sản phẩm phù hợp với bộ lọc hiện tại.</p>{% endfor %}
 </section>
 {% if page_obj.paginator.num_pages > 1 %}<nav class="pagination catalog-pagination" aria-label="Phân trang sản phẩm"><span>Trang {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} sản phẩm</span><div>{% if page_obj.has_previous %}<a class="outline-button" href="?{% if search_query %}q={{ search_query|urlencode }}&amp;{% endif %}{% if selected_marketplace %}marketplace={{ selected_marketplace }}&amp;{% endif %}{% if selected_category %}category={{ selected_category|urlencode }}&amp;{% endif %}{% if selected_gender %}gender={{ selected_gender }}&amp;{% endif %}{% if price_sort %}price_sort={{ price_sort }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">← Trước</a>{% endif %}{% if page_obj.has_next %}<a class="outline-button" href="?{% if search_query %}q={{ search_query|urlencode }}&amp;{% endif %}{% if selected_marketplace %}marketplace={{ selected_marketplace }}&amp;{% endif %}{% if selected_category %}category={{ selected_category|urlencode }}&amp;{% endif %}{% if selected_gender %}gender={{ selected_gender }}&amp;{% endif %}{% if price_sort %}price_sort={{ price_sort }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Sau →</a>{% endif %}</div></nav>{% endif %}
+{% block scripts %}<script>
+(() => {
+  const form = document.querySelector('[data-product-search]');
+  const input = form?.querySelector('#catalog-q');
+  const box = form?.querySelector('#product-suggestions');
+  const endpoint = form?.dataset.suggestionsUrl;
+  if (!form || !input || !box) return;
+  let timer; let controller;
+  const clear = () => { box.replaceChildren(); box.hidden = true; input.setAttribute('aria-expanded', 'false'); };
+  const render = (items) => {
+    clear(); if (!items.length) return;
+    items.forEach((item) => { const link = document.createElement('a'); link.className = 'search-suggestion'; link.href = item.url; link.setAttribute('role', 'option'); const thumb = document.createElement('span'); thumb.className = 'suggestion-thumbnail'; if (item.thumbnail_url) { const image = document.createElement('img'); image.src = item.thumbnail_url; image.alt = ''; image.loading = 'lazy'; image.referrerPolicy = 'no-referrer'; image.onerror = () => image.remove(); thumb.append(image); } const copy = document.createElement('span'); const title = document.createElement('strong'); title.textContent = item.name; const detail = document.createElement('small'); detail.textContent = `${item.marketplace} · ${item.category} · ${item.price}`; copy.append(title, detail); link.append(thumb, copy); box.append(link); });
+    box.hidden = false; input.setAttribute('aria-expanded', 'true');
+  };
+  const fetchSuggestions = async () => { const query = input.value.trim(); if (query.length < 2) { clear(); return; } controller?.abort(); controller = new AbortController(); try { const response = await fetch(`${endpoint}?q=${encodeURIComponent(query)}`, { headers: { Accept: 'application/json' }, signal: controller.signal }); if (!response.ok) throw new Error('suggestion'); const data = await response.json(); if (input.value.trim() === query) render(data.suggestions || []); } catch (error) { if (error.name !== 'AbortError') clear(); } };
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(fetchSuggestions, 180); });
+  input.addEventListener('search', () => { if (!input.value) clear(); });
+  document.addEventListener('click', (event) => { if (!form.contains(event.target)) clear(); });
+})();
+</script>{% endblock %}
 {% endblock %}

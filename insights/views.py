@@ -390,6 +390,32 @@ def channel_suggestions(request):
 
 
 @dashboard_access_required
+def product_suggestions(request):
+    """Return compact product matches for the catalog typeahead."""
+    query = request.GET.get("q", "").strip()
+    if len(query) < 2:
+        return JsonResponse({"query": query, "suggestions": []})
+    needle = query.casefold()
+    products = AffiliateProduct.objects.filter(is_active=True)
+    suggestions = []
+    for product in products:
+        haystack = " ".join((product.name, product.brand, product.category, product.description, product.keywords, product.merchant)).casefold()
+        if needle not in haystack:
+            continue
+        suggestions.append({
+            "name": product.name,
+            "category": product.category_label,
+            "marketplace": product.marketplace_label,
+            "price": f"{product.display_price:,.0f} {product.currency}" if product.display_price is not None else "Chưa có giá",
+            "thumbnail_url": product.image_url,
+            "url": reverse("product_detail", args=[product.id]),
+        })
+        if len(suggestions) >= 8:
+            break
+    return JsonResponse({"query": query, "suggestions": suggestions})
+
+
+@dashboard_access_required
 def channel_detail(request, channel_id: str):
     run_id = _selected_run(request)
     channel = fetch_channel(channel_id, run_id)
