@@ -66,6 +66,9 @@ class AffiliateProduct(models.Model):
             "electronics": "Điện tử",
             "fashion": "Thời trang",
             "home_and_living": "Nhà cửa & đời sống",
+            "books": "Sách & học tập",
+            "baby_and_mother": "Mẹ & bé",
+            "sports": "Thể thao",
         }.get(self.category, self.category.replace("_", " ").title())
 
     @property

@@ -60,6 +60,24 @@ def _keyword_text(*parts: object) -> str:
     return ", ".join(values)
 
 
+def _infer_category(name: str, description: str, domain: object) -> str:
+    """Give feeds without a category a useful, explainable UI bucket."""
+    text = f"{name} {description} {_text(domain)}".casefold()
+    rules = (
+        ("health_and_beauty", ("sức khỏe", "khẩu trang", "nhiệt kế", "đường huyết", "dầu cù là", "mỹ phẩm", "mang thai", "bầu", "rạn", "kem", "lotion")),
+        ("technology", ("điện thoại", "iphone", "vivo", "bàn phím", "chuột", "gaming", "apple watch", "sạc", "tivi", "tivi", "hub", "film fujifilm")),
+        ("fashion", ("áo", "quần", "váy", "giày", "túi", "quần lót")),
+        ("books", ("sách", "ielts", "toeic", "toefl", "listening", "reading")),
+        ("baby_and_mother", ("em bé", "bình sữa", "súc rửa bình", "cho bé", "hút mũi", "pigeon", "kuku")),
+        ("sports", ("xe đạp", "sên xích", "ghi đông", "shimano")),
+        ("home_and_living", ("chén", "gối", "bình ủ", "giá treo")),
+    )
+    for category, keywords in rules:
+        if any(keyword in text for keyword in keywords):
+            return category
+    return "other"
+
+
 @dataclass(frozen=True)
 class AccessTradeProduct:
     """Normalized documented AccessTrade product catalog entry."""
@@ -114,13 +132,17 @@ def _normalise_products(
             # upserted, therefore it is intentionally ignored.
             continue
         record_merchant = _text(raw.get("merchant")) or _text(raw.get("campaign")) or merchant
-        category = (
+        product_url = _safe_http_url(raw.get("url")) or _safe_http_url(raw.get("link"))
+        affiliate_url = _safe_http_url(raw.get("aff_link"))
+        if name.casefold() == "title" and not product_url and not affiliate_url:
+            continue
+        raw_category = (
             _text(raw.get("category_name"))
             or _text(raw.get("cate"))
             or _text(raw.get("product_category"))
-            or "other"
         )
         description = _text(raw.get("desc")) or _text(raw.get("short_desc"))
+        category = raw_category or _infer_category(name, description, raw.get("domain"))
         normalized.append(AccessTradeProduct(
             product_id=product_id,
             merchant=record_merchant,
@@ -131,8 +153,8 @@ def _normalise_products(
             keywords=_keyword_text(
                 raw.get("brand"), raw.get("category_name"), raw.get("cate"), raw.get("product_category"),
             ),
-            product_url=_safe_http_url(raw.get("url")) or _safe_http_url(raw.get("link")),
-            affiliate_url=_safe_http_url(raw.get("aff_link")),
+            product_url=product_url,
+            affiliate_url=affiliate_url,
             image_url=_safe_http_url(raw.get("image")),
             price=_money(raw.get("price")),
             discount_price=_money(raw.get("discount")),
@@ -265,6 +287,8 @@ class AccessTradeClient:
         page_size: int = 100,
         update_from: str = "",
         update_to: str = "",
+        domain: str = "",
+        sku: str = "",
     ) -> tuple[list[AccessTradeProduct], int | None]:
         """Read one documented Datafeeds page (maximum allowed page size: 200)."""
         if page < 1:
@@ -277,6 +301,8 @@ class AccessTradeClient:
             "limit": str(page_size),
             "update_from": update_from,
             "update_to": update_to,
+            "domain": domain,
+            "sku": sku,
         })
         total_raw = payload.get("total")
         try:
