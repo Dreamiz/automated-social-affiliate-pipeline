@@ -17,7 +17,7 @@
   <h2 class="product-title"><a class="product-title-link" href="{% url 'product_detail' product.id %}">{{ product.name }}</a></h2>{% if product.brand %}<p class="product-brand">{{ product.brand }}</p>{% endif %}
   {% if product.display_price %}<p class="product-price">{{ product.display_price|floatformat:"-0" }} {{ product.currency }}{% if product.price and product.discount_price and product.discount_price < product.price %}<small>Giá niêm yết {{ product.price|floatformat:"-0" }} {{ product.currency }}</small>{% endif %}</p>{% endif %}
   <p class="product-description">{{ product.description|default:'Chưa có mô tả.'|truncatechars:240 }}</p><small class="catalog-provenance">Nguồn: {{ product.catalog_source }}</small>
-  <div class="product-card-actions"><a class="outline-button" href="{% url 'product_detail' product.id %}">Xem thêm</a>{% if product.outbound_url %}<a class="affiliate-link" href="{{ product.outbound_url }}" rel="nofollow sponsored noopener" target="_blank">Mở trên {{ product.marketplace_label }}</a>{% else %}<span class="muted">Chưa cấu hình link affiliate</span>{% endif %}</div>
+  <div class="product-card-actions"><a class="outline-button" href="{% url 'product_detail' product.id %}">Xem thêm</a>{% if product.marketplace_url %}<a class="affiliate-link" href="{{ product.marketplace_url }}" rel="noopener" target="_blank">Mở trên {{ product.marketplace_label }}</a>{% else %}<span class="muted">Chưa có link sản phẩm</span>{% endif %}</div>
 </article>{% empty %}<p class="empty-state">Không tìm thấy sản phẩm phù hợp với bộ lọc hiện tại.</p>{% endfor %}
 </section>
 {% endblock %}

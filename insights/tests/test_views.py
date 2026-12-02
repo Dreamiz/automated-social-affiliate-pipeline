@@ -304,7 +304,7 @@ class DashboardViewTests(TestCase):
         )
         response = self.client.get(reverse("product_detail", args=[product.id]))
         assert response.status_code == 200
-        assert "https://c.lazada.vn/t/tracked-custom" in response.content.decode()
+        assert "https://lazada.vn/products/original" in response.content.decode()
 
     def test_search_scope_limits_intent_and_recommendation_rows_to_matching_channels(self):
         PurchaseIntentAssessment.objects.create(

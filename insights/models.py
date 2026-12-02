@@ -76,6 +76,11 @@ class AffiliateProduct(models.Model):
     def outbound_url(self) -> str:
         return self.affiliate_url or self.product_url
 
+    @property
+    def marketplace_url(self) -> str:
+        """Customer-facing product page; deep-link tracking URLs may expire."""
+        return self.product_url or self.affiliate_url
+
 
 class PurchaseIntentAssessment(models.Model):
     """An auditable, versioned intent decision for one persisted NLP result."""
