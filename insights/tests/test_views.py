@@ -266,6 +266,45 @@ class DashboardViewTests(TestCase):
         assert "https://images.example.test/headphones.jpg" in body
         assert "450000 VND" in body
         assert "accesstrade_datafeeds" in body
+        assert "Xem thêm" in body
+        assert "Mở trên Khác" in body
+        assert reverse("product_detail", args=[AffiliateProduct.objects.get(external_id="accesstrade:test:headphones").id]) in body
+
+    def test_catalog_filters_by_search_marketplace_and_price(self):
+        AffiliateProduct.objects.create(
+            external_id="accesstrade:test:lazada",
+            name="Máy đo nhiệt kế",
+            category="health_and_beauty",
+            merchant="lazada_kol",
+            price="120000.00",
+            affiliate_url="https://c.lazada.vn/t/custom",
+        )
+        AffiliateProduct.objects.create(
+            external_id="accesstrade:test:shopee",
+            name="Tai nghe thể thao",
+            category="technology",
+            merchant="shopee",
+            price="90000.00",
+            affiliate_url="https://shopee.vn/product/custom",
+        )
+
+        response = self.client.get(reverse("catalog"), {"marketplace": "lazada", "price_sort": "price_desc"})
+        body = response.content.decode()
+        assert "Máy đo nhiệt kế" in body
+        assert "Tai nghe thể thao" not in body
+        assert "Mở trên Lazada" in body
+
+    def test_product_detail_uses_custom_affiliate_url(self):
+        product = AffiliateProduct.objects.create(
+            external_id="accesstrade:test:detail",
+            name="Sản phẩm chi tiết",
+            category="technology",
+            product_url="https://lazada.vn/products/original",
+            affiliate_url="https://c.lazada.vn/t/tracked-custom",
+        )
+        response = self.client.get(reverse("product_detail", args=[product.id]))
+        assert response.status_code == 200
+        assert "https://c.lazada.vn/t/tracked-custom" in response.content.decode()
 
     def test_search_scope_limits_intent_and_recommendation_rows_to_matching_channels(self):
         PurchaseIntentAssessment.objects.create(

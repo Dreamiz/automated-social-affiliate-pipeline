@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 from django.db import DatabaseError, connection
 from django.db.models import Count, Q
 from django.http import Http404, JsonResponse
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
 from .access import dashboard_access_required
@@ -517,20 +517,44 @@ def content_detail(request, source_type: str, content_id: str):
 
 @dashboard_access_required
 def catalog(request):
-    category = request.GET.get("category", "")
+    category = request.GET.get("category", "").strip()
+    marketplace = request.GET.get("marketplace", "").strip().lower()
+    query = request.GET.get("q", "").strip()
+    price_sort = request.GET.get("price_sort", "").strip()
     try:
-        products = AffiliateProduct.objects.all()
+        products = list(AffiliateProduct.objects.filter(is_active=True))
         if category:
-            products = products.filter(category=category)
-        categories = AffiliateProduct.objects.order_by("category").values_list("category", flat=True).distinct()
+            products = [product for product in products if product.category == category]
+        if marketplace:
+            products = [product for product in products if product.marketplace_key == marketplace]
+        if query:
+            needle = query.casefold()
+            products = [product for product in products if needle in " ".join((product.name, product.brand, product.category, product.description, product.keywords, product.merchant)).casefold()]
+        all_products = list(AffiliateProduct.objects.filter(is_active=True))
+        categories = sorted({product.category for product in all_products})
+        marketplaces = sorted({product.marketplace_key for product in all_products}, key=lambda key: {"shopee": 0, "lazada": 1, "tiktok_shop": 2, "tiki": 3, "sendo": 4}.get(key, 9))
+        if price_sort in {"price_asc", "price_desc"}:
+            products.sort(key=lambda product: product.display_price is None)
+            products.sort(key=lambda product: product.display_price or 0, reverse=price_sort == "price_desc")
     except DatabaseError:
-        products = AffiliateProduct.objects.none()
+        products = []
         categories = []
+        marketplaces = []
     return render(request, "insights/catalog.html", {
         "products": products,
         "categories": categories,
+        "marketplaces": marketplaces,
         "selected_category": category,
+        "selected_marketplace": marketplace,
+        "search_query": query,
+        "price_sort": price_sort,
     })
+
+
+@dashboard_access_required
+def product_detail(request, product_id):
+    product = get_object_or_404(AffiliateProduct, pk=product_id, is_active=True)
+    return render(request, "insights/product_detail.html", {"product": product})
 
 
 @dashboard_access_required

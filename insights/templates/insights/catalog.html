@@ -1,21 +1,23 @@
 {% extends 'insights/base.html' %}
 {% block title %}Affiliate catalog | Social Affiliate Insights{% endblock %}
 {% block content %}
-<section class="hero compact"><div><p class="eyebrow">CONTENT-BASED RECOMMENDATION</p><h1>Affiliate catalog</h1><p>Link được quản trị thủ công hoặc đồng bộ từ nguồn Publisher AccessTrade có provenance; mô hình không tự sinh link.</p></div></section>
-<div class="filter-row"><a class="{% if not selected_category %}selected{% endif %}" href="{% url 'catalog' %}">Tất cả</a>{% for category in categories %}<a class="{% if selected_category == category %}selected{% endif %}" href="?category={{ category|urlencode }}">{{ category }}</a>{% endfor %}</div>
+<section class="hero compact catalog-hero"><div><p class="eyebrow">CONTENT-BASED RECOMMENDATION</p><h1>Affiliate catalog</h1><p>Khám phá sản phẩm theo sàn, nhóm hàng và mức giá. Link mua hàng dùng custom affiliate link đã đồng bộ từ AccessTrade.</p></div></section>
+<form class="catalog-filters" method="get" action="{% url 'catalog' %}">
+  <div class="catalog-search"><label for="catalog-q">Tìm sản phẩm</label><input id="catalog-q" name="q" value="{{ search_query }}" type="search" placeholder="Tên sản phẩm, thương hiệu, từ khóa"></div>
+  <div class="catalog-filter-field"><label for="catalog-marketplace">Sàn</label><select id="catalog-marketplace" name="marketplace"><option value="">Tất cả sàn</option>{% for key in marketplaces %}<option value="{{ key }}" {% if selected_marketplace == key %}selected{% endif %}>{% if key == 'tiktok_shop' %}TikTok Shop{% elif key == 'shopee' %}Shopee{% elif key == 'lazada' %}Lazada{% elif key == 'tiki' %}Tiki{% elif key == 'sendo' %}Sendo{% else %}Khác{% endif %}</option>{% endfor %}</select></div>
+  <div class="catalog-filter-field"><label for="catalog-category">Loại hàng</label><select id="catalog-category" name="category"><option value="">Tất cả loại hàng</option>{% for value in categories %}<option value="{{ value }}" {% if selected_category == value %}selected{% endif %}>{% if value == 'health_and_beauty' %}Sức khỏe & làm đẹp{% elif value == 'technology' %}Công nghệ{% elif value == 'electronics' %}Điện tử{% elif value == 'fashion' %}Thời trang{% elif value == 'home_and_living' %}Nhà cửa & đời sống{% else %}{{ value|title }}{% endif %}</option>{% endfor %}</select></div>
+  <div class="catalog-filter-field"><label for="catalog-price">Giá cả</label><select id="catalog-price" name="price_sort"><option value="">Tất cả mức giá</option><option value="price_asc" {% if price_sort == 'price_asc' %}selected{% endif %}>Thấp → cao</option><option value="price_desc" {% if price_sort == 'price_desc' %}selected{% endif %}>Cao → thấp</option></select></div>
+  <button class="search-button" type="submit">Tìm kiếm</button><button class="filter-apply-button" type="submit">Áp dụng bộ lọc</button>
+</form>
+<nav class="filter-row catalog-marketplace-tabs" aria-label="Lọc theo sàn"><a class="{% if not selected_marketplace %}selected{% endif %}" href="{% url 'catalog' %}">Tất cả sàn</a>{% for key in marketplaces %}<a class="{% if selected_marketplace == key %}selected{% endif %}" href="?marketplace={{ key }}">{% if key == 'tiktok_shop' %}TikTok Shop{% elif key == 'shopee' %}Shopee{% elif key == 'lazada' %}Lazada{% elif key == 'tiki' %}Tiki{% elif key == 'sendo' %}Sendo{% else %}Khác{% endif %}</a>{% endfor %}</nav>
 <section class="product-grid">
-{% for product in products %}
-  <article class="product-card">
-    {% if product.image_url %}<div class="product-image"><img src="{{ product.image_url }}" alt="{{ product.name }}" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.product-image').remove()"></div>{% endif %}
-    <p class="eyebrow">{{ product.category }}</p><h2>{{ product.name }}</h2>
-    {% if product.brand or product.merchant %}<p>{{ product.brand }}{% if product.brand and product.merchant %} · {% endif %}{{ product.merchant }}</p>{% endif %}
-    {% if product.discount_price or product.price %}<p class="product-price">{% if product.discount_price %}{{ product.discount_price|floatformat:"-0" }} {{ product.currency }}{% else %}{{ product.price|floatformat:"-0" }} {{ product.currency }}{% endif %}{% if product.price and product.discount_price and product.discount_price < product.price %}<small>Giá niêm yết {{ product.price|floatformat:"-0" }} {{ product.currency }}</small>{% endif %}</p>{% endif %}
-    <p>{{ product.description|default:'Chưa có mô tả.' }}</p>
-    <p class="keyword-list">{{ product.keywords }}</p><small class="catalog-provenance">Nguồn: {{ product.catalog_source }}</small>
-    {% if product.affiliate_url %}<a class="affiliate-link" href="{{ product.affiliate_url }}" rel="nofollow sponsored noopener" target="_blank">Mở link affiliate</a>{% else %}<span class="muted">Chưa cấu hình link affiliate</span>{% endif %}
-  </article>
-{% empty %}
-  <p class="empty-state">Catalog trống. Thêm product thật trong Django Admin hoặc chạy seed catalog mẫu.</p>
-{% endfor %}
+{% for product in products %}<article class="product-card">
+  {% if product.image_url %}<div class="product-image"><img src="{{ product.image_url }}" alt="{{ product.name }}" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.product-image').remove()"></div>{% endif %}
+  <div class="product-card-meta"><span class="eyebrow">{{ product.category_label }}</span><span class="marketplace-badge marketplace-{{ product.marketplace_key }}">{{ product.marketplace_label }}</span></div>
+  <h2 class="product-title"><a class="product-title-link" href="{% url 'product_detail' product.id %}">{{ product.name }}</a></h2>{% if product.brand %}<p class="product-brand">{{ product.brand }}</p>{% endif %}
+  {% if product.display_price %}<p class="product-price">{{ product.display_price|floatformat:"-0" }} {{ product.currency }}{% if product.price and product.discount_price and product.discount_price < product.price %}<small>Giá niêm yết {{ product.price|floatformat:"-0" }} {{ product.currency }}</small>{% endif %}</p>{% endif %}
+  <p class="product-description">{{ product.description|default:'Chưa có mô tả.'|truncatechars:240 }}</p><small class="catalog-provenance">Nguồn: {{ product.catalog_source }}</small>
+  <div class="product-card-actions"><a class="outline-button" href="{% url 'product_detail' product.id %}">Xem thêm</a>{% if product.outbound_url %}<a class="affiliate-link" href="{{ product.outbound_url }}" rel="nofollow sponsored noopener" target="_blank">Mở trên {{ product.marketplace_label }}</a>{% else %}<span class="muted">Chưa cấu hình link affiliate</span>{% endif %}</div>
+</article>{% empty %}<p class="empty-state">Không tìm thấy sản phẩm phù hợp với bộ lọc hiện tại.</p>{% endfor %}
 </section>
 {% endblock %}

@@ -32,6 +32,50 @@ class AffiliateProduct(models.Model):
     def __str__(self) -> str:
         return self.name
 
+    @property
+    def marketplace_key(self) -> str:
+        values = " ".join(
+            str(value or "")
+            for value in (
+                self.merchant, self.product_url, self.affiliate_url,
+                (self.source_payload or {}).get("merchant"),
+                (self.source_payload or {}).get("domain"),
+            )
+        ).lower()
+        if "shopee" in values:
+            return "shopee"
+        if "tiktok" in values or "tik tok" in values:
+            return "tiktok_shop"
+        if "lazada" in values:
+            return "lazada"
+        if "tiki" in values:
+            return "tiki"
+        if "sendo" in values:
+            return "sendo"
+        return "other"
+
+    @property
+    def marketplace_label(self) -> str:
+        return {"shopee": "Shopee", "lazada": "Lazada", "tiktok_shop": "TikTok Shop", "tiki": "Tiki", "sendo": "Sendo", "other": "Khác"}[self.marketplace_key]
+
+    @property
+    def category_label(self) -> str:
+        return {
+            "health_and_beauty": "Sức khỏe & làm đẹp",
+            "technology": "Công nghệ",
+            "electronics": "Điện tử",
+            "fashion": "Thời trang",
+            "home_and_living": "Nhà cửa & đời sống",
+        }.get(self.category, self.category.replace("_", " ").title())
+
+    @property
+    def display_price(self):
+        return self.discount_price if self.discount_price is not None else self.price
+
+    @property
+    def outbound_url(self) -> str:
+        return self.affiliate_url or self.product_url
+
 
 class PurchaseIntentAssessment(models.Model):
     """An auditable, versioned intent decision for one persisted NLP result."""
