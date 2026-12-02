@@ -52,11 +52,19 @@ class AffiliateProduct(models.Model):
             return "tiki"
         if "sendo" in values:
             return "sendo"
+        if "cellphone" in values:
+            return "cellphones"
+        if "thegioididong" in values or "tgdd" in values:
+            return "thegioididong"
+        if "concung" in values:
+            return "concung"
+        if "nguyenkim" in values:
+            return "nguyenkim"
         return "other"
 
     @property
     def marketplace_label(self) -> str:
-        return {"shopee": "Shopee", "lazada": "Lazada", "tiktok_shop": "TikTok Shop", "tiki": "Tiki", "sendo": "Sendo", "other": "Khác"}[self.marketplace_key]
+        return {"shopee": "Shopee", "lazada": "Lazada", "tiktok_shop": "TikTok Shop", "tiki": "Tiki", "sendo": "Sendo", "cellphones": "CellphoneS", "thegioididong": "Thế Giới Di Động", "concung": "Con Cưng", "nguyenkim": "Nguyễn Kim", "other": "Khác"}[self.marketplace_key]
 
     @property
     def category_label(self) -> str:

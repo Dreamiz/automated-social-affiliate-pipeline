@@ -536,7 +536,7 @@ def catalog(request):
             products = [product for product in products if needle in " ".join((product.name, product.brand, product.category, product.description, product.keywords, product.merchant)).casefold()]
         all_products = list(AffiliateProduct.objects.filter(is_active=True))
         categories = sorted({product.category for product in all_products})
-        marketplaces = sorted({product.marketplace_key for product in all_products}, key=lambda key: {"shopee": 0, "lazada": 1, "tiktok_shop": 2, "tiki": 3, "sendo": 4}.get(key, 9))
+        marketplaces = sorted({product.marketplace_key for product in all_products}, key=lambda key: {"shopee": 0, "lazada": 1, "tiktok_shop": 2, "tiki": 3, "sendo": 4, "cellphones": 5, "thegioididong": 6, "concung": 7, "nguyenkim": 8}.get(key, 9))
         if price_sort in {"price_asc", "price_desc"}:
             products.sort(key=lambda product: product.display_price is None)
             products.sort(key=lambda product: product.display_price or 0, reverse=price_sort == "price_desc")
