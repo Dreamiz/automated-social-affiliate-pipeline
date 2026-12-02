@@ -306,6 +306,33 @@ class DashboardViewTests(TestCase):
         assert response.status_code == 200
         assert "https://lazada.vn/products/original" in response.content.decode()
 
+    def test_catalog_limits_pages_to_twelve_and_filters_gender(self):
+        for index in range(13):
+            AffiliateProduct.objects.create(
+                external_id=f"accesstrade:test:catalog-{index}",
+                name=f"Sản phẩm công nghệ {index}",
+                category="technology",
+                merchant="shopee",
+                product_url=f"https://shopee.vn/product/{index}",
+            )
+        AffiliateProduct.objects.create(
+            external_id="accesstrade:test:female",
+            name="Áo bầu nữ",
+            category="fashion",
+            merchant="shopee",
+            product_url="https://shopee.vn/product/female",
+        )
+
+        response = self.client.get(reverse("catalog"), {"gender": "female"})
+        body = response.content.decode()
+        assert "Áo bầu nữ" in body
+        assert "Trang" not in body
+
+        response = self.client.get(reverse("catalog"))
+        assert response.context["page_obj"].paginator.count == 14
+        assert response.context["page_obj"].paginator.per_page == 12
+        assert response.context["page_obj"].has_next() is True
+
     def test_search_scope_limits_intent_and_recommendation_rows_to_matching_channels(self):
         PurchaseIntentAssessment.objects.create(
             run_id="run-search-scope",

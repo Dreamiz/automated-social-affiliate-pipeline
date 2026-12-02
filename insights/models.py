@@ -72,6 +72,19 @@ class AffiliateProduct(models.Model):
         }.get(self.category, self.category.replace("_", " ").title())
 
     @property
+    def gender_key(self) -> str:
+        text = " ".join((self.name, self.description, self.keywords, (self.source_payload or {}).get("gender", ""))).casefold()
+        if any(token in text for token in (" nữ", "nữ ", "phụ nữ", "bầu", "mẹ bầu", "sau sinh", "son môi", "váy")):
+            return "female"
+        if any(token in text for token in (" nam", "nam ", "đàn ông", "nam giới", "râu", "cạo râu")):
+            return "male"
+        return "all"
+
+    @property
+    def gender_label(self) -> str:
+        return {"male": "Nam", "female": "Nữ", "all": "Tất cả"}[self.gender_key]
+
+    @property
     def display_price(self):
         return self.discount_price if self.discount_price is not None else self.price
 

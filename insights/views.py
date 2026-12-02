@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 
 from django.db import DatabaseError, connection
 from django.db.models import Count, Q
+from django.core.paginator import Paginator
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -519,6 +520,7 @@ def content_detail(request, source_type: str, content_id: str):
 def catalog(request):
     category = request.GET.get("category", "").strip()
     marketplace = request.GET.get("marketplace", "").strip().lower()
+    gender = request.GET.get("gender", "").strip().lower()
     query = request.GET.get("q", "").strip()
     price_sort = request.GET.get("price_sort", "").strip()
     try:
@@ -527,6 +529,8 @@ def catalog(request):
             products = [product for product in products if product.category == category]
         if marketplace:
             products = [product for product in products if product.marketplace_key == marketplace]
+        if gender in {"male", "female"}:
+            products = [product for product in products if product.gender_key == gender]
         if query:
             needle = query.casefold()
             products = [product for product in products if needle in " ".join((product.name, product.brand, product.category, product.description, product.keywords, product.merchant)).casefold()]
@@ -536,16 +540,20 @@ def catalog(request):
         if price_sort in {"price_asc", "price_desc"}:
             products.sort(key=lambda product: product.display_price is None)
             products.sort(key=lambda product: product.display_price or 0, reverse=price_sort == "price_desc")
+        page_obj = Paginator(products, 12).get_page(request.GET.get("page", 1))
     except DatabaseError:
         products = []
         categories = []
         marketplaces = []
+        page_obj = Paginator([], 12).get_page(1)
     return render(request, "insights/catalog.html", {
-        "products": products,
+        "products": page_obj.object_list,
+        "page_obj": page_obj,
         "categories": categories,
         "marketplaces": marketplaces,
         "selected_category": category,
         "selected_marketplace": marketplace,
+        "selected_gender": gender,
         "search_query": query,
         "price_sort": price_sort,
     })
