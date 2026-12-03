@@ -33,8 +33,11 @@ class Command(BaseCommand):
         parser.add_argument("--date-to", default="", help="DD-MM-YYYY, filter tùy chọn của AccessTrade.")
         parser.add_argument("--update-from", default="", help="DD-MM-YYYY; filter update của datafeeds.")
         parser.add_argument("--update-to", default="", help="DD-MM-YYYY; filter update của datafeeds.")
+        parser.add_argument("--domain", default="", help="Lọc domain sản phẩm, ví dụ lazada.vn.")
+        parser.add_argument("--sku", default="", help="Lọc một SKU sản phẩm cụ thể.")
         parser.add_argument("--page-size", type=int, default=100, help="Số product/trang datafeeds, tối đa 200.")
         parser.add_argument("--max-pages", type=int, default=1, help="Số trang datafeeds tối đa, 0 = tới hết.")
+        parser.add_argument("--start-page", type=int, default=1, help="Trang bắt đầu của datafeeds, hữu ích khi đồng bộ theo lô.")
         parser.add_argument("--limit", type=int, default=None, help="Giới hạn số product dùng từ response.")
         parser.add_argument("--dry-run", action="store_true", help="Gọi API và kiểm tra, không ghi database.")
 
@@ -45,6 +48,8 @@ class Command(BaseCommand):
             raise CommandError("--page-size phải nằm trong khoảng 1..200.")
         if options["max_pages"] < 0:
             raise CommandError("--max-pages phải lớn hơn hoặc bằng 0.")
+        if options["start_page"] < 1:
+            raise CommandError("--start-page phải từ 1 trở lên.")
         try:
             client = AccessTradeClient.from_environment()
             merchant = str(options["merchant"] or "").strip()
@@ -57,15 +62,18 @@ class Command(BaseCommand):
                 )
             else:
                 products = []
-                page = 1
+                page = options["start_page"]
                 max_pages = options["max_pages"]
-                while max_pages == 0 or page <= max_pages:
+                last_page = page + max_pages - 1 if max_pages else None
+                while last_page is None or page <= last_page:
                     page_products, total = client.fetch_datafeeds(
                         merchant=merchant,
                         page=page,
                         page_size=options["page_size"],
                         update_from=str(options["update_from"] or "").strip(),
                         update_to=str(options["update_to"] or "").strip(),
+                        domain=str(options["domain"] or "").strip(),
+                        sku=str(options["sku"] or "").strip(),
                     )
                     products.extend(page_products)
                     if not page_products or (total is not None and page * options["page_size"] >= total):
