@@ -1,7 +1,8 @@
-"""Operational data path: metadata -> comments -> NLP -> catalog -> intent -> affiliate.
+"""Operational data path: optional discovery -> metadata -> comments -> NLP -> catalog -> intent.
 
-Channel discovery intentionally does not appear in this DAG. It is a
-quota-expensive, separately triggered task in ``channel_discovery_manual``.
+Discovery is deliberately disabled unless ``CHANNEL_DISCOVERY_ENABLED=1`` and
+its own quota allowance is configured.  This keeps scheduled runs safe while
+allowing an end-to-end DAG when operators opt in.
 NLP models require a GPU worker. Set ``NLP_PIPELINE_COMMAND`` to an approved
 remote/GPU-worker command; the lightweight Airflow container never pretends to
 run Qwen on CPU.
@@ -21,6 +22,7 @@ PROJECT_ROOT = "/opt/project"
 COMMON_ENV = {
     "PROJECT_ROOT": PROJECT_ROOT,
 }
+DISCOVERY_ENV = {**COMMON_ENV, "YOUTUBE_QUOTA_STAGE": "discovery"}
 METADATA_ENV = {**COMMON_ENV, "YOUTUBE_QUOTA_STAGE": "metadata"}
 COMMENTS_ENV = {**COMMON_ENV, "YOUTUBE_QUOTA_STAGE": "comments"}
 
@@ -40,6 +42,19 @@ with DAG(
     },
     tags=["youtube", "nlp", "affiliate", "quota-aware"],
 ) as dag:
+    discover_vn_channels = BashOperator(
+        task_id="discover_vn_channels_when_enabled",
+        bash_command=(
+            'if [ "${CHANNEL_DISCOVERY_ENABLED:-0}" != "1" ]; then '
+            'echo "Channel discovery disabled; skipping."; exit 0; fi; '
+            'test "${YOUTUBE_DISCOVERY_QUOTA_UNITS:-0}" -gt 0 || '
+            '{ echo "YOUTUBE_DISCOVERY_QUOTA_UNITS must be positive when discovery is enabled."; exit 2; }; '
+            f"cd {PROJECT_ROOT} && python discover_channels.py"
+        ),
+        env=DISCOVERY_ENV,
+        append_env=True,
+    )
+
     ingest_metadata = BashOperator(
         task_id="ingest_videos_and_shorts",
         bash_command=f"cd {PROJECT_ROOT} && python video_short_ingestion.py",
@@ -71,12 +86,10 @@ with DAG(
         bash_command=(
             'if [ "${ACCESSTRADE_CATALOG_SYNC_ENABLED:-0}" != "1" ]; then '
             'echo "AccessTrade catalog sync disabled; using current verified catalog."; exit 0; fi; '
-            f"cd {PROJECT_ROOT} && python manage.py sync_accesstrade_catalog "
-            '--merchant "${ACCESSTRADE_MERCHANT:-}" '
-            '--date-from "${ACCESSTRADE_DATE_FROM:-}" '
-            '--date-to "${ACCESSTRADE_DATE_TO:-}" '
-            '--update-from "${ACCESSTRADE_UPDATE_FROM:-}" '
-            '--update-to "${ACCESSTRADE_UPDATE_TO:-}"'
+            f"cd {PROJECT_ROOT} && python manage.py sync_accesstrade_daily "
+            '--target "${ACCESSTRADE_DAILY_TARGET:-500}" '
+            '--page-size "${ACCESSTRADE_DAILY_PAGE_SIZE:-50}" '
+            '--domains "${ACCESSTRADE_DAILY_DOMAINS:-lazada.vn,shopee.vn,tiki.vn,cellphones.com.vn,thegioididong.com,concung.com}"'
         ),
         env=COMMON_ENV,
         append_env=True,
@@ -89,4 +102,4 @@ with DAG(
         append_env=True,
     )
 
-    ingest_metadata >> ingest_comments >> run_gpu_nlp >> sync_accesstrade_catalog >> build_intent_and_recommendations
+    discover_vn_channels >> ingest_metadata >> ingest_comments >> run_gpu_nlp >> sync_accesstrade_catalog >> build_intent_and_recommendations

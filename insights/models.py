@@ -106,6 +106,22 @@ class AffiliateProduct(models.Model):
         return self.product_url or self.affiliate_url
 
 
+class AffiliateCatalogSyncState(models.Model):
+    """Persistent cursor for incremental, multi-marketplace catalog syncs."""
+
+    domain = models.CharField(max_length=160, unique=True)
+    next_page = models.PositiveIntegerField(default=1)
+    last_received = models.PositiveIntegerField(default=0)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("domain",)
+
+    def __str__(self) -> str:
+        return f"{self.domain} → page {self.next_page}"
+
+
 class PurchaseIntentAssessment(models.Model):
     """An auditable, versioned intent decision for one persisted NLP result."""
 
