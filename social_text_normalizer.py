@@ -61,7 +61,7 @@ _AMBIGUOUS = {
     "han": "HAN_OR_HAN",
     "pbct": "PHAN_BIET_CHUNG_TOC",
     "pbgt": "PHAN_BIET_GIOI_TINH",
-    "pbtt": "PHAN_BIET_THEO_NGU_CANH",
+    "pbtg": "PHAN_BIET_THEO_NGU_CANH",
 }
 
 _NEGATION_TARGETS = {
