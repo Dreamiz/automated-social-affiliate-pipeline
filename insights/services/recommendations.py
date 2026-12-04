@@ -7,10 +7,16 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Iterable, Protocol
 
+try:
+    from underthesea import word_tokenize
+except Exception:  # pragma: no cover - the fallback keeps lightweight scripts usable
+    word_tokenize = None
+
 
 STOP_WORDS = {
     "anh", "chi", "cho", "cua", "duoc", "em", "la", "minh", "mot", "nay", "nhung",
     "qua", "rat", "the", "thi", "toi", "va", "voi", "video", "youtube",
+    "other",
 }
 
 
@@ -30,10 +36,19 @@ class RankedProduct:
 
 
 def tokenize(value: str) -> set[str]:
-    normalized = unicodedata.normalize("NFD", (value or "").lower())
+    normalized = unicodedata.normalize("NFKC", (value or "").lower())
+    if word_tokenize is not None and normalized.strip():
+        try:
+            # Preserve Vietnamese multi-word units (for example ``bàn_phím_cơ``)
+            # before accent removal. This avoids treating every stopword-like
+            # fragment as independent retrieval evidence.
+            normalized = word_tokenize(normalized, format="text")
+        except Exception:
+            pass
+    normalized = unicodedata.normalize("NFD", normalized)
     normalized = "".join(character for character in normalized if not unicodedata.combining(character))
     return {
-        token for token in re.findall(r"[a-z0-9]{2,}", normalized)
+        token for token in re.findall(r"[a-z0-9_]{2,}", normalized)
         if token not in STOP_WORDS
     }
 

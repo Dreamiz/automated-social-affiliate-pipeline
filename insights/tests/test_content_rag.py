@@ -39,7 +39,7 @@ def test_content_rag_prefers_catalog_product_matching_title_and_description():
     ranked = retrieve_catalog_products(document, [yoga_mat, keyboard])
 
     assert ranked[0].product == keyboard
-    assert "ban" in ranked[0].matched_terms
+    assert "co_gaming" in ranked[0].matched_terms
     assert "title" in ranked[0].matched_fields
     assert "catalog" in ranked[0].evidence()["grounded_rationale"]
 
@@ -56,3 +56,20 @@ def test_content_rag_profile_does_not_claim_a_transcript_when_none_exists():
     assert profile["sources"]["title"] is True
     assert profile["sources"]["transcript"] is False
     assert len(profile["source_fingerprint"]) == 64
+
+
+def test_content_rag_uses_channel_name_when_content_title_is_vague():
+    product = Product(3, "Sữa rửa mặt dịu nhẹ", "health_and_beauty", "Chăm sóc da", "da, lam dep")
+    document = ContentDocument(
+        content_id="video-2",
+        source_type="video",
+        channel_id="channel-2",
+        title="Tập mới nhất",
+        category="",
+        channel_name="Beauty và chăm sóc da",
+    )
+
+    ranked = retrieve_catalog_products(document, [product])
+
+    assert ranked
+    assert "channel_name" in ranked[0].matched_fields

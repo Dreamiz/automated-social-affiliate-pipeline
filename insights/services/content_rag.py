@@ -24,7 +24,7 @@ from typing import Iterable, Protocol
 from insights.services.recommendations import ProductLike, tokenize
 
 
-CONTENT_RAG_VERSION = "content-rag-catalog-v1"
+CONTENT_RAG_VERSION = "content-rag-catalog-v2-underthesea-channel"
 
 
 @dataclass(frozen=True)
@@ -38,6 +38,7 @@ class ContentDocument:
     category: str
     description: str = ""
     transcript: str = ""
+    channel_name: str = ""
 
     def fingerprint(self) -> str:
         """Stable hash so an unchanged content document need not be ambiguous."""
@@ -49,6 +50,7 @@ class ContentDocument:
             "category": _normalise(self.category),
             "description": _normalise(self.description),
             "transcript": _normalise(self.transcript),
+            "channel_name": _normalise(self.channel_name),
             "version": CONTENT_RAG_VERSION,
         }
         return hashlib.sha256(
@@ -68,7 +70,7 @@ class RagRetrieval:
     def evidence(self) -> dict[str, object]:
         fields = ", ".join(self.matched_fields) or "content"
         return {
-            "matched_terms": list(self.matched_terms),
+            "matched_terms": [term.replace("_", " ") for term in self.matched_terms],
             "matched_fields": list(self.matched_fields),
             "grounded_rationale": (
                 f"Khớp catalog với {fields}: {', '.join(self.matched_terms)}. "
@@ -93,6 +95,8 @@ def build_profile(document: ContentDocument, *, max_terms: int = 16) -> dict[str
         weighted_terms[token] += 4
     for token in _terms(document.category):
         weighted_terms[token] += 3
+    for token in _terms(document.channel_name):
+        weighted_terms[token] += 2
     for token in _terms(document.description):
         weighted_terms[token] += 1
     for token in _terms(document.transcript):
@@ -105,6 +109,7 @@ def build_profile(document: ContentDocument, *, max_terms: int = 16) -> dict[str
             "description": bool(_normalise(document.description)),
             "transcript": bool(_normalise(document.transcript)),
             "category": bool(_normalise(document.category)),
+            "channel_name": bool(_normalise(document.channel_name)),
         },
         "retrieval_version": CONTENT_RAG_VERSION,
         "source_fingerprint": document.fingerprint(),
@@ -128,7 +133,8 @@ def retrieve_catalog_products(
     category_terms = _terms(document.category)
     description_terms = _terms(document.description)
     transcript_terms = _terms(document.transcript)
-    all_terms = title_terms | category_terms | description_terms | transcript_terms
+    channel_terms = _terms(document.channel_name)
+    all_terms = title_terms | category_terms | description_terms | transcript_terms | channel_terms
     if not all_terms:
         return []
 
@@ -158,6 +164,13 @@ def retrieve_catalog_products(
         if transcript_match := transcript_terms.intersection(product_terms):
             score += 0.15 * len(transcript_match) / max(1, len(transcript_terms))
             matched_fields.append("transcript")
+        if channel_match := channel_terms.intersection(product_terms):
+            # Channel context is a useful fallback when a title is vague, but
+            # it remains weaker than explicit title/category/description evidence.
+            direct_match = (title_terms | category_terms | description_terms | transcript_terms).intersection(product_terms)
+            channel_weight = 0.30 if not direct_match else 0.08
+            score += channel_weight * len(channel_match) / max(1, len(channel_terms))
+            matched_fields.append("channel_name")
 
         score = min(1.0, score)
         if score >= minimum_score:

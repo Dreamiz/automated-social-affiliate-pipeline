@@ -52,5 +52,5 @@ class ContentRagPersistenceTests(TestCase):
         assert report.retrievals == 1
         assert report.skipped == 1
         assert matches[("video", "video-1")][0].product == product
-        assert retrieval.evidence["retrieval_version"] == "content-rag-catalog-v1"
+        assert retrieval.evidence["retrieval_version"] == "content-rag-catalog-v2-underthesea-channel"
         assert retrieval.evidence["matched_terms"]

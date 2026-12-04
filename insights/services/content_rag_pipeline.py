@@ -52,6 +52,7 @@ def documents_from_sentiment_rows(rows: Iterable[object]) -> list[ContentDocumen
             title=str(getattr(row, "content_title", "") or ""),
             category=str(getattr(row, "content_category", "") or ""),
             description=str(getattr(row, "content_description", "") or ""),
+            channel_name=str(getattr(row, "channel_name", "") or ""),
         ))
     return list(documents.values())
 

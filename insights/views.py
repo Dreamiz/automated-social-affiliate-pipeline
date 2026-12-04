@@ -201,6 +201,7 @@ def _recommendations_for_context(
     source_type: str = "",
     content_title: str = "",
     content_category: str = "",
+    channel_name: str = "",
 ) -> list[dict[str, Any]]:
     """Return audited recommendations, then an explicitly marked content fallback."""
     if run_id:
@@ -295,7 +296,7 @@ def _recommendations_for_context(
 
     ranked = rank_products(
         text="",
-        content_title=content_title,
+        content_title=" ".join(filter(None, (channel_name, content_title))),
         content_category=content_category,
         intent_score=0,
         products=products,
@@ -507,6 +508,7 @@ def content_detail(request, source_type: str, content_id: str):
         source_type=source_type,
         content_title=content["title"],
         content_category=content["category"],
+        channel_name=str((channel or {}).get("name") or ""),
     )
     content["duration_display"] = _format_duration(content["duration"])
 

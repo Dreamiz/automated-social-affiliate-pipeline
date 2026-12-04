@@ -36,6 +36,7 @@ class SourceSentimentRow:
     content_title: str
     content_category: str
     content_description: str
+    channel_name: str = ""
 
 
 def _rows_as_dicts(cursor: Any) -> list[dict[str, Any]]:
@@ -887,6 +888,7 @@ def fetch_sentiment_rows(run_id: str, limit: int | None = None) -> list[SourceSe
             result.comment_id,
             COALESCE(result.video_id, '') AS video_id,
             COALESCE(result.channel_id, '') AS channel_id,
+            COALESCE(channel.name, '') AS channel_name,
             COALESCE(comment.source_type, '') AS source_type,
             comment.text,
             result.final_sentiment,
@@ -907,6 +909,7 @@ def fetch_sentiment_rows(run_id: str, limit: int | None = None) -> list[SourceSe
             COALESCE(video.description, short.description, '') AS content_description
         FROM sentiment_comment_results AS result
         INNER JOIN youtube_comments AS comment ON comment.comment_id = result.comment_id
+        LEFT JOIN youtube_channels AS channel ON channel.channel_id = result.channel_id
         LEFT JOIN videos AS video
             ON comment.source_type = 'video' AND video.video_id = result.video_id
         LEFT JOIN youtube_shorts AS short
@@ -939,6 +942,7 @@ def fetch_sentiment_rows(run_id: str, limit: int | None = None) -> list[SourceSe
             content_title=str(row["content_title"] or ""),
             content_category=str(row["content_category"] or ""),
             content_description=str(row["content_description"] or ""),
+            channel_name=str(row["channel_name"] or ""),
         )
         for row in rows
     ]
