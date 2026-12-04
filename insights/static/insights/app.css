@@ -34,6 +34,12 @@ a { color:inherit; text-decoration:none; }
    project palette rather than inverting the page into unrelated colours. */
 html[data-theme="dark"] { color-scheme:dark; --ink:#edf2f7; --muted:#afbac9; --line:#2b3849; --surface:#17212d; --soft:#0d1520; }
 html[data-theme="dark"] .site-header,html[data-theme="dark"] .outline-button,html[data-theme="dark"] .explorer-search,html[data-theme="dark"] .auth-card,html[data-theme="dark"] .detail-stat-grid article,html[data-theme="dark"] .recommendation-row { background:#17212d; }
+
+/* Keep the RAG evidence column on one vertical rail across variable title lengths. */
+.recommendation-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(240px,28%); }
+.recommendation-row > div:last-child { align-items:flex-start; display:flex; flex-direction:column; gap:.38rem; min-width:0; }
+.recommendation-row .pill { align-self:flex-start; }
+@media (max-width:620px) { .recommendation-row { grid-template-columns:1fr; } }
 html[data-theme="dark"] .site-header nav a,html[data-theme="dark"] .channel-link,html[data-theme="dark"] .content-link,html[data-theme="dark"] .detail-stat-grid strong,html[data-theme="dark"] .outline-button { color:#e8eef6; }
 html[data-theme="dark"] .site-header nav a:hover,html[data-theme="dark"] .channel-link:hover,html[data-theme="dark"] .content-link:hover,html[data-theme="dark"] .outline-button:hover { color:#ff6b5f; }
 html[data-theme="dark"] .flow-strip,html[data-theme="dark"] .model-note,html[data-theme="dark"] .catalog-summary { background:linear-gradient(135deg,#17212d,#2a1a18); border-color:#593b36; }
