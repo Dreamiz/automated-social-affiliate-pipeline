@@ -249,13 +249,16 @@ def _recommendations_for_context(
     # Content RAG remains useful even when no comment has reached
     # READY_TO_BUY.  It answers product relevance, not purchase intent.
     try:
-        profiles = ContentRagProfile.objects.filter(
+        all_profiles = ContentRagProfile.objects.filter(channel_id=channel_id)
+        profiles = all_profiles.filter(
             channel_id=channel_id,
             retrieval_version=CONTENT_RAG_VERSION,
         )
         if content_id:
+            all_profiles = all_profiles.filter(content_id=content_id)
             profiles = profiles.filter(content_id=content_id)
             if source_type in {"video", "short"}:
+                all_profiles = all_profiles.filter(source_type=source_type)
                 profiles = profiles.filter(source_type=source_type)
         retrievals = (
             ContentRagRecommendation.objects.filter(profile__in=profiles)
@@ -285,6 +288,10 @@ def _recommendations_for_context(
         # Do not fall back to the old lexical matcher after a channel profile
         # has been built: an empty gated result is safer than unrelated links.
         if profiles.exists():
+            return []
+        if all_profiles.exists():
+            # A stale profile exists but has not been rebuilt with the current
+            # channel-topic gate. Never expose its legacy lexical matches.
             return []
     except DatabaseError:
         pass
