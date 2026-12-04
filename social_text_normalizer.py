@@ -59,6 +59,7 @@ _AMBIGUOUS = {
     "dt": "DIEN_THOAI_OR_DOI_TAC",
     "thu": "THU_OR_THU",
     "han": "HAN_OR_HAN",
+    "kg": "KHONG_OR_KILOGRAM",
     "pbct": "PHAN_BIET_CHUNG_TOC",
     "pbgt": "PHAN_BIET_GIOI_TINH",
     "pbtg": "PHAN_BIET_THEO_NGU_CANH",
@@ -71,6 +72,8 @@ _NEGATION_TARGETS = {
 _LOCATION_PREPOSITIONS = {"đi", "ở", "tại", "về", "đến", "qua", "từ"}
 _TIME_TARGETS = {"nay", "hôm", "mai", "qua", "phải", "đã", "sẽ"}
 _DEADLINE_TARGETS = {"trễ", "sát", "quá", "qua", "gần", "chạy"}
+_KG_NEGATION_PREVIOUS = {"ok", "co", "có", "duoc", "được"}
+_KG_NEGATION_FOLLOWING = {"co", "có", "biet", "biết", "can", "cần", "muon", "muốn"}
 _HAPPY_TARGETS = {"chúc", "sống", "mãi", "luôn", "được", "tình", "gia"}
 _PROFANITY = {"dcm", "dmm", "clgt", "vl", "vcl", "vaiz", "vãi"}
 _IDENTITY_TERMS = {"lgbt", "lgbtq", "lgbtq_plus"}
@@ -157,6 +160,16 @@ def normalize_social_text(text: str) -> NormalizationResult:
             if previous in _DEADLINE_TARGETS or following in _DEADLINE_TARGETS:
                 output.append("deadline")
                 tags.add("expanded:dl=deadline")
+                continue
+
+        if lower == "kg":
+            if previous.isdigit() or following in {"g", "gram", "gam"}:
+                output.append("ki-lô-gram")
+                tags.add("expanded:kg=kilogram")
+                continue
+            if previous in _KG_NEGATION_PREVIOUS or following in _KG_NEGATION_FOLLOWING:
+                output.append("không")
+                tags.add("expanded:kg=khong")
                 continue
 
         if lower in _AMBIGUOUS:

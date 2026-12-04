@@ -65,3 +65,10 @@ def test_ambiguous_unaccented_words_are_not_forced_to_one_meaning():
     assert "ambiguous:dien=DIEN_OR_DIEN" in result.tags
     assert "ambiguous:dt=DIEN_THOAI_OR_DOI_TAC" in result.tags
     assert "ngu khung dien dt thu han" in result.text
+
+
+def test_kg_uses_local_context_for_negation_or_weight():
+    from social_text_normalizer import normalize_social_text
+
+    assert normalize_social_text("ban hang tren shoppe co ok kg ban").text.endswith("không ban")
+    assert normalize_social_text("mua 5 kg gao").text == "mua 5 ki-lô-gram gao"
