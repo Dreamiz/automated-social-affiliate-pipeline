@@ -35,6 +35,9 @@ _SAFE_REPLACEMENTS = {
     "hông": "không",
     "khum": "không",
     "roi": "rồi",
+    "z": "vậy",
+    "dzậy": "vậy",
+    "chx": "chưa",
 }
 
 _AMBIGUOUS = {
@@ -63,6 +66,11 @@ _AMBIGUOUS = {
     "pbct": "PHAN_BIET_CHUNG_TOC",
     "pbgt": "PHAN_BIET_GIOI_TINH",
     "pbtg": "PHAN_BIET_THEO_NGU_CANH",
+    "dk": "DANG_KY_OR_DIEU_KIEN",
+    "ntn": "NHU_THE_NAO_OR_NAY",
+    "s": "SAO_OR_SO",
+    "v": "VAY_OR_OTHER",
+    "ch": "CHUA_OR_OTHER",
 }
 
 _NEGATION_TARGETS = {

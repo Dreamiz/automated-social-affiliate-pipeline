@@ -73,3 +73,23 @@ def test_content_rag_uses_channel_name_when_content_title_is_vague():
 
     assert ranked
     assert "channel_name" in ranked[0].matched_fields
+
+
+def test_language_learning_content_does_not_rank_health_products_from_generic_words():
+    book = Product(4, "Sách luyện phát âm tiếng Anh giao tiếp", "books", "Học tiếng Anh", "phat am, tieng anh")
+    health = Product(5, "Máy đo huyết áp giọng nói tiếng Việt", "health_and_beauty", "Theo dõi huyết áp", "tieng noi")
+    document = ContentDocument(
+        content_id="moon-esl-1",
+        source_type="video",
+        channel_id="moon-esl",
+        title="Phát âm tiếng Anh chuẩn Mỹ",
+        category="language_learning",
+        channel_name="Moon ESL - Phát âm tiếng Anh",
+    )
+
+    ranked = retrieve_catalog_products(document, [health, book])
+
+    assert ranked
+    assert ranked[0].product == book
+    assert all(item.product != health for item in ranked)
+    assert "category_affinity" in ranked[0].matched_fields

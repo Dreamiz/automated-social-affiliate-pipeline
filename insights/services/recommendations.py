@@ -15,8 +15,12 @@ except Exception:  # pragma: no cover - the fallback keeps lightweight scripts u
 
 STOP_WORDS = {
     "anh", "chi", "cho", "cua", "duoc", "em", "la", "minh", "mot", "nay", "nhung",
-    "qua", "rat", "the", "thi", "toi", "va", "voi", "video", "youtube",
-    "other",
+    "qua", "rat", "the", "thi", "toi", "va", "voi", "video", "youtube", "other",
+    # High-frequency discourse words create false catalog matches. Keep
+    # meaningful compounds (e.g. ``tieng_anh``) when Underthesea emits them.
+    "at", "ban", "cach", "cao", "co", "di", "goi", "hang", "it", "khi", "moi",
+    "nam", "ngay", "noi", "phien", "phut", "so", "sau", "tao", "thoi", "tieng",
+    "trong", "tu", "ung", "vay", "vietnam", "10", "12", "20", "30", "90", "1001",
 }
 
 

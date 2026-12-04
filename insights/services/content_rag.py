@@ -24,7 +24,16 @@ from typing import Iterable, Protocol
 from insights.services.recommendations import ProductLike, tokenize
 
 
-CONTENT_RAG_VERSION = "content-rag-catalog-v2-underthesea-channel"
+CONTENT_RAG_VERSION = "content-rag-catalog-v3-context-affinity"
+
+CONTENT_CATEGORY_AFFINITY = {
+    "language_learning": {"books", "education", "office"},
+    "education": {"books", "education", "office"},
+    "technology": {"technology", "electronics", "office"},
+    "health_and_beauty": {"health_and_beauty"},
+    "fashion": {"fashion", "accessories"},
+    "mother_and_baby": {"mother_and_baby"},
+}
 
 
 @dataclass(frozen=True)
@@ -88,6 +97,16 @@ def _terms(value: str) -> set[str]:
     return tokenize(_normalise(value))
 
 
+def _category_affinity(content_category: str, product_category: str) -> bool | None:
+    """Return category compatibility, or None when the source is too generic."""
+    source = (content_category or "").strip().casefold()
+    product = (product_category or "").strip().casefold()
+    allowed = CONTENT_CATEGORY_AFFINITY.get(source)
+    if not allowed:
+        return None
+    return product in allowed
+
+
 def build_profile(document: ContentDocument, *, max_terms: int = 16) -> dict[str, object]:
     """Return an explainable content profile; no model-generated facts added."""
     weighted_terms: Counter[str] = Counter()
@@ -146,8 +165,16 @@ def retrieve_catalog_products(
             product.description,
             product.keywords,
         )))
+        category_fit = _category_affinity(document.category, product.category)
         matched = all_terms.intersection(product_terms)
         if not matched:
+            continue
+
+        direct_terms = (title_terms | description_terms | transcript_terms).intersection(product_terms)
+        # A known content domain is a guardrail against accidental overlap on
+        # generic words. Allow an exception only when the title itself has a
+        # meaningful product-level match.
+        if category_fit is False and len(direct_terms) < 2:
             continue
 
         matched_fields: list[str] = []
@@ -171,6 +198,10 @@ def retrieve_catalog_products(
             channel_weight = 0.30 if not direct_match else 0.08
             score += channel_weight * len(channel_match) / max(1, len(channel_terms))
             matched_fields.append("channel_name")
+
+        if category_fit is True:
+            score += 0.16
+            matched_fields.append("category_affinity")
 
         score = min(1.0, score)
         if score >= minimum_score:

@@ -72,3 +72,17 @@ def test_kg_uses_local_context_for_negation_or_weight():
 
     assert normalize_social_text("ban hang tren shoppe co ok kg ban").text.endswith("không ban")
     assert normalize_social_text("mua 5 kg gao").text == "mua 5 ki-lô-gram gao"
+
+
+def test_social_abbreviations_are_recorded_without_forcing_ambiguous_meanings():
+    from social_text_normalizer import normalize_social_text
+
+    result = normalize_social_text("dk ntn s v z dzậy ch chx")
+
+    assert "ambiguous:dk=DANG_KY_OR_DIEU_KIEN" in result.tags
+    assert "ambiguous:ntn=NHU_THE_NAO_OR_NAY" in result.tags
+    assert "ambiguous:s=SAO_OR_SO" in result.tags
+    assert "ambiguous:v=VAY_OR_OTHER" in result.tags
+    assert "expanded:z" in result.tags
+    assert "expanded:dzậy" in result.tags
+    assert "expanded:chx" in result.tags
