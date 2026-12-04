@@ -6,8 +6,10 @@ import re
 from dataclasses import asdict, dataclass
 from typing import Iterable
 
+from social_text_normalizer import normalize_social_text
 
-SCORER_VERSION = "intent-rules-2026.11"
+
+SCORER_VERSION = "intent-rules-2026.12"
 
 READY_PATTERNS = (
     r"\b(chốt|đặt|order|mua)\s+(luôn|ngay|liền|mẫu này|cái này|con này)\b",
@@ -15,17 +17,21 @@ READY_PATTERNS = (
     r"\bmai (mình|em|tôi)\s+mua\b",
 )
 CONSIDERING_PATTERNS = (
-    r"\b(mua|đặt)\s+(ở đâu|chỗ nào|shop nào)\b",
+    r"\b(mua|đặt|ban|bán)\s+(ở đâu|o dau|chỗ nào|cho nao|shop nào|shop nao)\b",
+    r"\b(có|co)\s+(bán|ban)\b",
     r"\b(đang|dang)\s+(tính|tinh|định|dinh)\s+mua\b",
     r"\b(giá|bao nhiêu|mấy tiền|còn hàng|có hàng)\b",
-    r"\bcho (mình|em|tôi)\s+xin\s+(link|địa chỉ|shop)\b",
+    r"\b(cho|cho minh|cho em|cho toi)\s+(mình|em|tôi)?\s*xin\s+(link|địa chỉ|dia chi|shop|thông tin|thong tin|tên|ten)\b",
+    r"\bxin\s+(link|địa chỉ|dia chi|shop|thông tin|thong tin|tên|ten)\b",
     r"\blink\s*(mua|sản phẩm|shop)?\b",
+    r"\b(ở đâu|o dau|chỗ nào|cho nao)\b",
     r"\bso sánh\b.*\b(mua|chọn)\b",
 )
 RESEARCH_PATTERNS = (
     r"\b(review|trải nghiệm|dùng có tốt|có bền|có ổn)\b",
     r"\b(tư vấn|gợi ý|nên chọn|nên mua)\b",
-    r"\bthông số\b",
+    r"\b(thông số|thong so|thông tin|thong tin)\b",
+    r"\b(tên|ten)\s+(sản phẩm|san pham|mẫu|mau|shop|cái này|cai nay)\b",
 )
 NO_BUY_PATTERNS = (
     r"\b(không|ko|chẳng|chua)\s+(mua|đặt|cần mua)\b",
@@ -60,7 +66,7 @@ def analyse_purchase_intent(
     mixed_sentiment: bool = False,
 ) -> PurchaseIntentResult:
     """Score intent from explicit behavior signals, not positive sentiment alone."""
-    normalized = " ".join((text or "").lower().split())
+    normalized = " ".join(normalize_social_text(text or "").text.lower().split())
     sentiment = (final_sentiment or "").upper()
     reasons: list[str] = []
     score = {"POS": 12, "NEU": 8, "NEG": -25}.get(sentiment, 0)

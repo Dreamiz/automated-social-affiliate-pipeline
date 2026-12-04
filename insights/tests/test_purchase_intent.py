@@ -41,3 +41,27 @@ def test_complex_context_stays_auditable_and_requires_review():
 
     assert result.requires_review is True
     assert result.affiliate_eligible is False
+
+
+def test_unaccented_purchase_questions_are_research_or_consideration():
+    result = analyse_purchase_intent(
+        "xin thong tin sp nay, ten gi va mua o dau?",
+        final_sentiment="NEU",
+    )
+
+    assert result.label in {"CONSIDERING", "RESEARCHING", "READY_TO_BUY"}
+    assert (
+        "purchase_question_or_link_request" in result.reasons
+        or "product_research_signal" in result.reasons
+    )
+
+
+def test_ambiguous_unaccented_words_are_not_forced_to_one_meaning():
+    from social_text_normalizer import normalize_social_text
+
+    result = normalize_social_text("ngu khung dien dt thu han")
+
+    assert "ambiguous:ngu=NGU_OR_NGU" in result.tags
+    assert "ambiguous:dien=DIEN_OR_DIEN" in result.tags
+    assert "ambiguous:dt=DIEN_THOAI_OR_DOI_TAC" in result.tags
+    assert "ngu khung dien dt thu han" in result.text
