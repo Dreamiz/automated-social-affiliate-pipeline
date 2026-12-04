@@ -37,8 +37,13 @@ def _source_key(source_type: str, content_id: str) -> tuple[str, str]:
     return source_type, content_id
 
 
-def documents_from_sentiment_rows(rows: Iterable[object]) -> list[ContentDocument]:
+def documents_from_sentiment_rows(
+    rows: Iterable[object],
+    *,
+    purchase_intent_by_comment: dict[str, str] | None = None,
+) -> list[ContentDocument]:
     """Deduplicate comment rows into one RAG document per content item."""
+    purchase_intent_by_comment = purchase_intent_by_comment or {}
     documents: dict[tuple[str, str], ContentDocument] = {}
     for row in rows:
         source_type = str(getattr(row, "source_type", "") or "")
@@ -46,15 +51,31 @@ def documents_from_sentiment_rows(rows: Iterable[object]) -> list[ContentDocumen
         if source_type not in {"video", "short"} or not content_id:
             continue
         key = _source_key(source_type, content_id)
-        documents.setdefault(key, ContentDocument(
-            content_id=content_id,
-            source_type=source_type,
-            channel_id=str(getattr(row, "channel_id", "") or ""),
-            title=str(getattr(row, "content_title", "") or ""),
-            category=str(getattr(row, "content_category", "") or ""),
-            description=str(getattr(row, "content_description", "") or ""),
-            channel_name=str(getattr(row, "channel_name", "") or ""),
-        ))
+        document = documents.get(key)
+        intent_text = purchase_intent_by_comment.get(str(getattr(row, "comment_id", "") or ""))
+        if document is None:
+            documents[key] = ContentDocument(
+                content_id=content_id,
+                source_type=source_type,
+                channel_id=str(getattr(row, "channel_id", "") or ""),
+                title=str(getattr(row, "content_title", "") or ""),
+                category=str(getattr(row, "content_category", "") or ""),
+                description=str(getattr(row, "content_description", "") or ""),
+                channel_name=str(getattr(row, "channel_name", "") or ""),
+                audience_intent_texts=(str(getattr(row, "text", "") or ""),) if intent_text else (),
+            )
+        elif intent_text:
+            documents[key] = ContentDocument(
+                content_id=document.content_id,
+                source_type=document.source_type,
+                channel_id=document.channel_id,
+                title=document.title,
+                category=document.category,
+                description=document.description,
+                transcript=document.transcript,
+                channel_name=document.channel_name,
+                audience_intent_texts=(*document.audience_intent_texts, str(getattr(row, "text", "") or "")),
+            )
     return list(documents.values())
 
 
@@ -64,11 +85,15 @@ def refresh_content_rag(
     products: Iterable[AffiliateProduct],
     top_k: int = 5,
     persist: bool = True,
+    purchase_intent_by_comment: dict[str, str] | None = None,
 ) -> tuple[dict[tuple[str, str], list[RagRetrieval]], RagRefreshReport]:
     """Build profiles and retrieve only products grounded in catalog overlap."""
     rows = list(rows)
     products = list(products)
-    documents = documents_from_sentiment_rows(rows)
+    documents = documents_from_sentiment_rows(
+        rows,
+        purchase_intent_by_comment=purchase_intent_by_comment,
+    )
     channel_profiles = {
         channel_id: build_channel_profile([doc for doc in documents if doc.channel_id == channel_id])
         for channel_id in {doc.channel_id for doc in documents if doc.channel_id}

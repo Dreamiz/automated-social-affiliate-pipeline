@@ -35,11 +35,26 @@ class Command(BaseCommand):
                 "Catalog đang trống. Intent vẫn được lưu, nhưng chưa có recommendation."
             ))
 
+        intent_results = {
+            source.comment_id: analyse_purchase_intent(
+                source.text,
+                final_sentiment=source.final_sentiment,
+                sarcasm=source.sarcasm,
+                mixed_sentiment=source.mixed_sentiment,
+            )
+            for source in rows
+        }
+        purchase_intent_texts = {
+            source.comment_id: source.text
+            for source in rows
+            if intent_results[source.comment_id].label != "NO_INTENT"
+        }
         rag_matches, rag_report = refresh_content_rag(
             rows=rows,
             products=products,
             top_k=max(1, options["top_k"]),
             persist=not options["dry_run"],
+            purchase_intent_by_comment=purchase_intent_texts,
         )
         counters = {
             "processed": 0,
@@ -50,17 +65,16 @@ class Command(BaseCommand):
             **rag_report.as_dict(),
         }
         for source in rows:
-            result = analyse_purchase_intent(
-                source.text,
-                final_sentiment=source.final_sentiment,
-                sarcasm=source.sarcasm,
-                mixed_sentiment=source.mixed_sentiment,
-            )
+            result = intent_results[source.comment_id]
             counters["processed"] += 1
             counters["ready_to_buy"] += int(result.label == "READY_TO_BUY")
             counters["review_required"] += int(result.requires_review)
             recommendations: list[tuple[object, float, dict[str, object]]] = []
-            if result.affiliate_eligible:
+            # Any classified intent is a useful audience query for RAG. The
+            # stricter affiliate_eligible flag remains stored for conversion
+            # decisions, but it must not hide researching/considering users
+            # from product relevance retrieval.
+            if result.label != "NO_INTENT":
                 rag_retrievals = rag_matches.get((source.source_type, source.video_id), [])
                 if rag_retrievals:
                     recommendations = [

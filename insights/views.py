@@ -192,6 +192,7 @@ def _enrich_comment_intent_metrics(comments: list[dict[str, Any]], run_id: str |
         item["intent_label"] = assessment.intent_label
         item["intent_score"] = assessment.intent_score
         item["affiliate_eligible"] = assessment.affiliate_eligible
+        item["has_purchase_intent"] = assessment.intent_label != "NO_INTENT"
 
 
 def _recommendations_for_context(

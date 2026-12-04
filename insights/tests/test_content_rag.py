@@ -113,3 +113,21 @@ def test_channel_profile_gates_music_channel_from_unrelated_catalog_categories()
     assert profile["primary_topic"] == "music"
     assert ranked and ranked[0].product == audio
     assert all(item.product != health for item in ranked)
+
+
+def test_purchase_intent_comment_is_used_as_rag_evidence():
+    book = Product(8, "Sách học tiếng Anh giao tiếp", "books", "Học tiếng Anh", "tieng anh, giao tiep")
+    document = ContentDocument(
+        content_id="education-1",
+        source_type="video",
+        channel_id="education-channel",
+        title="Video mới nhất",
+        category="education",
+        channel_name="Moon ESL - Phát âm tiếng Anh",
+        audience_intent_texts=("xin thông tin sách học tiếng Anh giao tiếp",),
+    )
+
+    ranked = retrieve_catalog_products(document, [book])
+
+    assert ranked and ranked[0].product == book
+    assert "audience_purchase_intent" in ranked[0].matched_fields

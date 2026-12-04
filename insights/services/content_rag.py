@@ -62,6 +62,7 @@ class ContentDocument:
     description: str = ""
     transcript: str = ""
     channel_name: str = ""
+    audience_intent_texts: tuple[str, ...] = ()
 
     def fingerprint(self) -> str:
         """Stable hash so an unchanged content document need not be ambiguous."""
@@ -74,6 +75,7 @@ class ContentDocument:
             "description": _normalise(self.description),
             "transcript": _normalise(self.transcript),
             "channel_name": _normalise(self.channel_name),
+            "audience_intent_texts": [_normalise(text) for text in self.audience_intent_texts],
             "version": CONTENT_RAG_VERSION,
         }
         return hashlib.sha256(
@@ -172,6 +174,9 @@ def build_profile(document: ContentDocument, *, max_terms: int = 16) -> dict[str
         weighted_terms[token] += 1
     for token in _terms(document.transcript):
         weighted_terms[token] += 1
+    for text in document.audience_intent_texts:
+        for token in _terms(text):
+            weighted_terms[token] += 2
 
     return {
         "topic_terms": [term for term, _ in weighted_terms.most_common(max_terms)],
@@ -181,6 +186,7 @@ def build_profile(document: ContentDocument, *, max_terms: int = 16) -> dict[str
             "transcript": bool(_normalise(document.transcript)),
             "category": bool(_normalise(document.category)),
             "channel_name": bool(_normalise(document.channel_name)),
+            "audience_purchase_intent": bool(document.audience_intent_texts),
         },
         "retrieval_version": CONTENT_RAG_VERSION,
         "source_fingerprint": document.fingerprint(),
@@ -206,7 +212,8 @@ def retrieve_catalog_products(
     description_terms = _terms(document.description)
     transcript_terms = _terms(document.transcript)
     channel_terms = _terms(document.channel_name)
-    all_terms = title_terms | category_terms | description_terms | transcript_terms | channel_terms
+    audience_intent_terms = _terms(" ".join(document.audience_intent_texts))
+    all_terms = title_terms | category_terms | description_terms | transcript_terms | channel_terms | audience_intent_terms
     if not all_terms:
         return []
 
@@ -224,7 +231,7 @@ def retrieve_catalog_products(
         if not matched:
             continue
 
-        direct_terms = (title_terms | description_terms | transcript_terms).intersection(product_terms)
+        direct_terms = (title_terms | description_terms | transcript_terms | audience_intent_terms).intersection(product_terms)
         # A known content domain is a guardrail against accidental overlap on
         # generic words. Allow an exception only when the title itself has a
         # meaningful product-level match.
@@ -247,6 +254,9 @@ def retrieve_catalog_products(
         if transcript_match := transcript_terms.intersection(product_terms):
             score += 0.15 * len(transcript_match) / max(1, len(transcript_terms))
             matched_fields.append("transcript")
+        if audience_match := audience_intent_terms.intersection(product_terms):
+            score += 0.22 * len(audience_match) / max(1, len(audience_intent_terms))
+            matched_fields.append("audience_purchase_intent")
         if channel_match := channel_terms.intersection(product_terms):
             # Channel context is a useful fallback when a title is vague, but
             # it remains weaker than explicit title/category/description evidence.
