@@ -24,7 +24,7 @@ from typing import Iterable, Protocol
 from insights.services.recommendations import ProductLike, tokenize
 
 
-CONTENT_RAG_VERSION = "content-rag-catalog-v3-context-affinity"
+CONTENT_RAG_VERSION = "content-rag-catalog-v4-channel-topic-gate"
 
 CONTENT_CATEGORY_AFFINITY = {
     "language_learning": {"books", "education", "office"},
@@ -33,6 +33,20 @@ CONTENT_CATEGORY_AFFINITY = {
     "health_and_beauty": {"health_and_beauty"},
     "fashion": {"fashion", "accessories"},
     "mother_and_baby": {"mother_and_baby"},
+}
+
+CHANNEL_TOPIC_KEYWORDS = {
+    "music": {"music", "mv", "cover", "song", "bai_hat", "ca_nhac", "am_nhac", "official_music"},
+    "education": {"english", "tieng_anh", "hoc", "day", "phat_am", "grammar", "vocabulary", "ielts", "language_learning"},
+    "health": {"suc_khoe", "benh", "thuoc", "dieu_tri", "huyet_ap", "dinh_duong", "health_and_beauty"},
+    "technology": {"cong_nghe", "dien_thoai", "laptop", "may_tinh", "review", "technology", "tech"},
+}
+
+CHANNEL_TOPIC_PRODUCT_CATEGORIES = {
+    "music": {"music", "instrument", "audio"},
+    "education": {"books", "education", "office"},
+    "health": {"health_and_beauty"},
+    "technology": {"technology", "electronics", "office"},
 }
 
 
@@ -107,6 +121,44 @@ def _category_affinity(content_category: str, product_category: str) -> bool | N
     return product in allowed
 
 
+def build_channel_profile(documents: Iterable[ContentDocument]) -> dict[str, object]:
+    """Build an auditable topic summary before catalog retrieval."""
+    documents = list(documents)
+    topic_scores: Counter[str] = Counter()
+    category_counts: Counter[str] = Counter()
+    terms: Counter[str] = Counter()
+    for document in documents:
+        category = (document.category or "").strip().casefold()
+        if category and category != "other":
+            category_counts[category] += 1
+        content_terms = _terms(" ".join((
+            document.title,
+            document.category,
+            document.description,
+            document.channel_name,
+        )))
+        terms.update(content_terms)
+        for topic, keywords in CHANNEL_TOPIC_KEYWORDS.items():
+            topic_scores[topic] += len(content_terms.intersection(keywords))
+    ranked_topics = topic_scores.most_common()
+    primary_topic = ranked_topics[0][0] if ranked_topics and ranked_topics[0][1] > 0 else "other"
+    return {
+        "primary_topic": primary_topic,
+        "topic_scores": dict(ranked_topics),
+        "category_counts": dict(category_counts),
+        "topic_terms": [term for term, _ in terms.most_common(20)],
+        "document_count": len(documents),
+    }
+
+
+def _channel_product_fit(channel_profile: dict[str, object], product_category: str) -> bool | None:
+    topic = str(channel_profile.get("primary_topic") or "other")
+    allowed = CHANNEL_TOPIC_PRODUCT_CATEGORIES.get(topic)
+    if not allowed:
+        return None
+    return (product_category or "").strip().casefold() in allowed
+
+
 def build_profile(document: ContentDocument, *, max_terms: int = 16) -> dict[str, object]:
     """Return an explainable content profile; no model-generated facts added."""
     weighted_terms: Counter[str] = Counter()
@@ -141,6 +193,7 @@ def retrieve_catalog_products(
     *,
     limit: int = 5,
     minimum_score: float = 0.12,
+    channel_profile: dict[str, object] | None = None,
 ) -> list[RagRetrieval]:
     """Retrieve catalog records using weighted evidence from a content document.
 
@@ -166,6 +219,7 @@ def retrieve_catalog_products(
             product.keywords,
         )))
         category_fit = _category_affinity(document.category, product.category)
+        channel_fit = _channel_product_fit(channel_profile or {}, product.category)
         matched = all_terms.intersection(product_terms)
         if not matched:
             continue
@@ -174,6 +228,8 @@ def retrieve_catalog_products(
         # A known content domain is a guardrail against accidental overlap on
         # generic words. Allow an exception only when the title itself has a
         # meaningful product-level match.
+        if channel_fit is False:
+            continue
         if category_fit is False and len(direct_terms) < 2:
             continue
 
@@ -202,6 +258,9 @@ def retrieve_catalog_products(
         if category_fit is True:
             score += 0.16
             matched_fields.append("category_affinity")
+        if channel_fit is True:
+            score += 0.24
+            matched_fields.append("channel_topic")
 
         score = min(1.0, score)
         if score >= minimum_score:

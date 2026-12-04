@@ -13,6 +13,7 @@ from insights.services.content_rag import (
     CONTENT_RAG_VERSION,
     ContentDocument,
     RagRetrieval,
+    build_channel_profile,
     build_profile,
     retrieve_catalog_products,
 )
@@ -68,6 +69,10 @@ def refresh_content_rag(
     rows = list(rows)
     products = list(products)
     documents = documents_from_sentiment_rows(rows)
+    channel_profiles = {
+        channel_id: build_channel_profile([doc for doc in documents if doc.channel_id == channel_id])
+        for channel_id in {doc.channel_id for doc in documents if doc.channel_id}
+    }
     matches_by_content: dict[tuple[str, str], list[RagRetrieval]] = {}
     profile_count = 0
     retrieval_count = 0
@@ -75,7 +80,13 @@ def refresh_content_rag(
 
     for document in documents:
         profile_payload = build_profile(document)
-        matches = retrieve_catalog_products(document, products, limit=top_k)
+        channel_profile = channel_profiles.get(document.channel_id, {})
+        matches = retrieve_catalog_products(
+            document,
+            products,
+            limit=top_k,
+            channel_profile=channel_profile,
+        )
         key = _source_key(document.source_type, document.content_id)
         matches_by_content[key] = matches
         if not persist:
@@ -96,7 +107,7 @@ def refresh_content_rag(
                     # keeps this source auditable instead of pretending it exists.
                     "transcript_text": document.transcript,
                     "source_fingerprint": document.fingerprint(),
-                    "profile": profile_payload,
+                    "profile": {**profile_payload, "channel_profile": channel_profile},
                     "retrieval_version": CONTENT_RAG_VERSION,
                 },
             )

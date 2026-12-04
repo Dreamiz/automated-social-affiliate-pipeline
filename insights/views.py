@@ -34,6 +34,7 @@ from .services.pipeline_repository import (
     latest_completed_run_id,
     latest_run_overview,
 )
+from .services.content_rag import CONTENT_RAG_VERSION
 from .services.recommendations import rank_products
 
 
@@ -248,7 +249,10 @@ def _recommendations_for_context(
     # Content RAG remains useful even when no comment has reached
     # READY_TO_BUY.  It answers product relevance, not purchase intent.
     try:
-        profiles = ContentRagProfile.objects.filter(channel_id=channel_id)
+        profiles = ContentRagProfile.objects.filter(
+            channel_id=channel_id,
+            retrieval_version=CONTENT_RAG_VERSION,
+        )
         if content_id:
             profiles = profiles.filter(content_id=content_id)
             if source_type in {"video", "short"}:
@@ -278,6 +282,10 @@ def _recommendations_for_context(
             for row in rows:
                 row["matched_terms"] = sorted(row["matched_terms"])
             return sorted(rows, key=lambda item: -float(item["relevance_score"]))[:8]
+        # Do not fall back to the old lexical matcher after a channel profile
+        # has been built: an empty gated result is safer than unrelated links.
+        if profiles.exists():
+            return []
     except DatabaseError:
         pass
 

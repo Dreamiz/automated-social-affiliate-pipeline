@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from insights.services.content_rag import ContentDocument, build_profile, retrieve_catalog_products
+from insights.services.content_rag import ContentDocument, build_channel_profile, build_profile, retrieve_catalog_products
 
 
 @dataclass
@@ -93,3 +93,23 @@ def test_language_learning_content_does_not_rank_health_products_from_generic_wo
     assert ranked[0].product == book
     assert all(item.product != health for item in ranked)
     assert "category_affinity" in ranked[0].matched_fields
+
+
+def test_channel_profile_gates_music_channel_from_unrelated_catalog_categories():
+    document = ContentDocument(
+        content_id="tro-1",
+        source_type="video",
+        channel_id="tro",
+        title="Một bài blues rock cực hay",
+        category="Other",
+        channel_name="TRO - Music",
+    )
+    profile = build_channel_profile([document])
+    health = Product(6, "Viên uống bổ gan", "health_and_beauty", "Sức khỏe", "gan")
+    audio = Product(7, "Tai nghe Bluetooth", "audio", "Âm thanh", "music")
+
+    ranked = retrieve_catalog_products(document, [health, audio], channel_profile=profile)
+
+    assert profile["primary_topic"] == "music"
+    assert ranked and ranked[0].product == audio
+    assert all(item.product != health for item in ranked)
