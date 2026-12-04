@@ -115,3 +115,14 @@ def test_domain_abbreviations_expand_and_ambiguous_forms_are_tagged():
     assert "ambiguous:tg=THE GIOI_OR_THOI GIAN" in result.tags
     assert "ambiguous:cx=CUNG_OR_CAM XUC" in result.tags
     assert "possible_profanity:cd" in result.tags
+
+
+def test_additional_profanity_candidates_are_preserved_for_contextual_review():
+    from social_text_normalizer import normalize_social_text
+
+    result = normalize_social_text("cc cl xl xaoloz chos")
+
+    assert result.text == "cc cl xl xaoloz chos"
+    assert "possible_profanity:cc" in result.tags
+    assert "possible_profanity:xl" in result.tags
+    assert "ambiguous:xl=XIN_LOI_OR_POSSIBLE_PROFANITY" in result.tags

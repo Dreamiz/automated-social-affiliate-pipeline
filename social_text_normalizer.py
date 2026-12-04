@@ -96,6 +96,11 @@ _AMBIGUOUS = {
     "vv": "VUI VE_OR_VAN VAN",
     "dg": "DANG_OR_DUONG",
     "đg": "DANG_OR_DUONG",
+    "cc": "POSSIBLE_PROFANITY_OR_CONTEXT",
+    "cl": "POSSIBLE_PROFANITY_OR_CONTEXT",
+    "xl": "XIN_LOI_OR_POSSIBLE_PROFANITY",
+    "xaoloz": "POSSIBLE_PROFANITY",
+    "chos": "POSSIBLE_PROFANITY",
 }
 
 _NEGATION_TARGETS = {
@@ -109,7 +114,10 @@ _KG_NEGATION_PREVIOUS = {"ok", "co", "có", "duoc", "được"}
 _KG_NEGATION_FOLLOWING = {"co", "có", "biet", "biết", "can", "cần", "muon", "muốn"}
 _HAPPY_TARGETS = {"chúc", "sống", "mãi", "luôn", "được", "tình", "gia"}
 _PROFANITY = {"dcm", "dmm", "clgt", "vl", "vcl", "vaiz", "vãi"}
-_POSSIBLE_PROFANITY = {"c", "cac", "cak", "kak", "l", "lon", "loz", "đ", "d", "del", "dell", "cd"}
+_POSSIBLE_PROFANITY = {
+    "c", "cac", "cak", "kak", "l", "lon", "loz", "đ", "d", "del", "dell", "cd",
+    "cc", "cl", "xl", "xaoloz", "chos",
+}
 _IDENTITY_TERMS = {"lgbt", "lgbtq", "lgbtq_plus"}
 
 
