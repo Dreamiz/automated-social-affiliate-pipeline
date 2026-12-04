@@ -97,3 +97,21 @@ def test_short_tokens_are_only_profanity_candidates_and_keep_original_text():
     assert "possible_profanity:dell" in result.tags
     assert "possible_profanity:lon" in result.tags
     assert "ambiguous:dell=DELL_BRAND_OR_POSSIBLE_PROFANITY" in result.tags
+
+
+def test_domain_abbreviations_expand_and_ambiguous_forms_are_tagged():
+    from social_text_normalizer import normalize_social_text
+
+    result = normalize_social_text("anqp qp qg tgian dth gdgt gdcd bv tg cx td cd vv dg đg")
+
+    assert "an ninh quốc phòng" in result.text
+    assert "quốc phòng" in result.text
+    assert "quốc gia" in result.text
+    assert "thời gian" in result.text
+    assert "dễ thương" in result.text
+    assert "giáo dục giới tính" in result.text
+    assert "giáo dục công dân" in result.text
+    assert "ambiguous:bv=BAO VE_OR_BENH VIEN" in result.tags
+    assert "ambiguous:tg=THE GIOI_OR_THOI GIAN" in result.tags
+    assert "ambiguous:cx=CUNG_OR_CAM XUC" in result.tags
+    assert "possible_profanity:cd" in result.tags

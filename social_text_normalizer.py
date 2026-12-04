@@ -18,7 +18,6 @@ class NormalizationResult:
 
 
 _SAFE_REPLACEMENTS = {
-    "cx": "cũng",
     "sp": "sản phẩm",
     "mn": "mọi người",
     "ae": "anh em",
@@ -38,6 +37,13 @@ _SAFE_REPLACEMENTS = {
     "z": "vậy",
     "dzậy": "vậy",
     "chx": "chưa",
+    "anqp": "an ninh quốc phòng",
+    "qp": "quốc phòng",
+    "qg": "quốc gia",
+    "tgian": "thời gian",
+    "dth": "dễ thương",
+    "gdgt": "giáo dục giới tính",
+    "gdcd": "giáo dục công dân",
 }
 
 _AMBIGUOUS = {
@@ -82,6 +88,14 @@ _AMBIGUOUS = {
     "d": "POSSIBLE_PROFANITY_OR_CONTEXT",
     "del": "POSSIBLE_PROFANITY_OR_CONTEXT",
     "dell": "DELL_BRAND_OR_POSSIBLE_PROFANITY",
+    "bv": "BAO VE_OR_BENH VIEN",
+    "tg": "THE GIOI_OR_THOI GIAN",
+    "cx": "CUNG_OR_CAM XUC",
+    "td": "THE DUC_OR_TINH DUC",
+    "cd": "CD_OR_CONG DAN_OR_POSSIBLE_PROFANITY",
+    "vv": "VUI VE_OR_VAN VAN",
+    "dg": "DANG_OR_DUONG",
+    "đg": "DANG_OR_DUONG",
 }
 
 _NEGATION_TARGETS = {
@@ -95,7 +109,7 @@ _KG_NEGATION_PREVIOUS = {"ok", "co", "có", "duoc", "được"}
 _KG_NEGATION_FOLLOWING = {"co", "có", "biet", "biết", "can", "cần", "muon", "muốn"}
 _HAPPY_TARGETS = {"chúc", "sống", "mãi", "luôn", "được", "tình", "gia"}
 _PROFANITY = {"dcm", "dmm", "clgt", "vl", "vcl", "vaiz", "vãi"}
-_POSSIBLE_PROFANITY = {"c", "cac", "cak", "kak", "l", "lon", "loz", "đ", "d", "del", "dell"}
+_POSSIBLE_PROFANITY = {"c", "cac", "cak", "kak", "l", "lon", "loz", "đ", "d", "del", "dell", "cd"}
 _IDENTITY_TERMS = {"lgbt", "lgbtq", "lgbtq_plus"}
 
 
