@@ -86,3 +86,14 @@ def test_social_abbreviations_are_recorded_without_forcing_ambiguous_meanings():
     assert "expanded:z" in result.tags
     assert "expanded:dzậy" in result.tags
     assert "expanded:chx" in result.tags
+
+
+def test_short_tokens_are_only_profanity_candidates_and_keep_original_text():
+    from social_text_normalizer import normalize_social_text
+
+    result = normalize_social_text("dell lon l del cac")
+
+    assert result.text == "dell lon l del cac"
+    assert "possible_profanity:dell" in result.tags
+    assert "possible_profanity:lon" in result.tags
+    assert "ambiguous:dell=DELL_BRAND_OR_POSSIBLE_PROFANITY" in result.tags

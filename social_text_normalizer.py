@@ -71,6 +71,17 @@ _AMBIGUOUS = {
     "s": "SAO_OR_SO",
     "v": "VAY_OR_OTHER",
     "ch": "CHUA_OR_OTHER",
+    "c": "POSSIBLE_PROFANITY_OR_CONTEXT",
+    "cac": "POSSIBLE_PROFANITY_OR_CONTEXT",
+    "cak": "POSSIBLE_PROFANITY_OR_CONTEXT",
+    "kak": "POSSIBLE_PROFANITY_OR_CONTEXT",
+    "l": "POSSIBLE_PROFANITY_OR_CONTEXT",
+    "lon": "LON_OR_LON_OR_LON",
+    "loz": "POSSIBLE_PROFANITY_OR_CONTEXT",
+    "đ": "POSSIBLE_PROFANITY_OR_CONTEXT",
+    "d": "POSSIBLE_PROFANITY_OR_CONTEXT",
+    "del": "POSSIBLE_PROFANITY_OR_CONTEXT",
+    "dell": "DELL_BRAND_OR_POSSIBLE_PROFANITY",
 }
 
 _NEGATION_TARGETS = {
@@ -84,6 +95,7 @@ _KG_NEGATION_PREVIOUS = {"ok", "co", "có", "duoc", "được"}
 _KG_NEGATION_FOLLOWING = {"co", "có", "biet", "biết", "can", "cần", "muon", "muốn"}
 _HAPPY_TARGETS = {"chúc", "sống", "mãi", "luôn", "được", "tình", "gia"}
 _PROFANITY = {"dcm", "dmm", "clgt", "vl", "vcl", "vaiz", "vãi"}
+_POSSIBLE_PROFANITY = {"c", "cac", "cak", "kak", "l", "lon", "loz", "đ", "d", "del", "dell"}
 _IDENTITY_TERMS = {"lgbt", "lgbtq", "lgbtq_plus"}
 
 
@@ -114,6 +126,9 @@ def normalize_social_text(text: str) -> NormalizationResult:
             tags.add(f"profanity:{lower}")
             output.append(token)
             continue
+
+        if lower in _POSSIBLE_PROFANITY:
+            tags.add(f"possible_profanity:{lower}")
 
         if lower in _IDENTITY_TERMS:
             tags.add(f"identity:{lower}")
