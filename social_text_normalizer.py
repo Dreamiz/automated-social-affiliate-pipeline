@@ -44,6 +44,7 @@ _SAFE_REPLACEMENTS = {
     "dth": "dễ thương",
     "gdgt": "giáo dục giới tính",
     "gdcd": "giáo dục công dân",
+    "tgdđ": "Thế Giới Di Động",
 }
 
 _AMBIGUOUS = {
@@ -101,6 +102,9 @@ _AMBIGUOUS = {
     "xl": "XIN_LOI_OR_POSSIBLE_PROFANITY",
     "xaoloz": "POSSIBLE_PROFANITY",
     "chos": "POSSIBLE_PROFANITY",
+    "clm": "KINH_TE_OR_POSSIBLE_PROFANITY",
+    "kt": "KINH_TE_OR_KIEN_TRUC_OR_KY_THUAT",
+    "bn": "BAN_OR_BENH_NHAN",
 }
 
 _NEGATION_TARGETS = {
@@ -112,11 +116,16 @@ _TIME_TARGETS = {"nay", "hôm", "mai", "qua", "phải", "đã", "sẽ"}
 _DEADLINE_TARGETS = {"trễ", "sát", "quá", "qua", "gần", "chạy"}
 _KG_NEGATION_PREVIOUS = {"ok", "co", "có", "duoc", "được"}
 _KG_NEGATION_FOLLOWING = {"co", "có", "biet", "biết", "can", "cần", "muon", "muốn"}
+_CAC_FOLLOWING = {
+    "san", "pham", "kenh", "ban", "nguoi", "loai", "mat", "hang", "video",
+    "cau", "binh", "luan", "thong", "tin", "tu", "mon", "bai", "link",
+    "shop", "cau", "hoi", "chu", "chuong", "danh", "muc",
+}
 _HAPPY_TARGETS = {"chúc", "sống", "mãi", "luôn", "được", "tình", "gia"}
 _PROFANITY = {"dcm", "dmm", "clgt", "vl", "vcl", "vaiz", "vãi"}
 _POSSIBLE_PROFANITY = {
     "c", "cac", "cak", "kak", "l", "lon", "loz", "đ", "d", "del", "dell", "cd",
-    "cc", "cl", "xl", "xaoloz", "chos",
+    "cc", "cl", "xl", "xaoloz", "chos", "clm",
 }
 _IDENTITY_TERMS = {"lgbt", "lgbtq", "lgbtq_plus"}
 
@@ -216,6 +225,11 @@ def normalize_social_text(text: str) -> NormalizationResult:
                 output.append("không")
                 tags.add("expanded:kg=khong")
                 continue
+
+        if lower == "cac" and following in _CAC_FOLLOWING:
+            output.append("các")
+            tags.add("expanded:cac=cac")
+            continue
 
         if lower in _AMBIGUOUS:
             tags.add(f"ambiguous:{lower}={_AMBIGUOUS[lower]}")

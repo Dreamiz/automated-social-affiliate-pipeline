@@ -126,3 +126,26 @@ def test_additional_profanity_candidates_are_preserved_for_contextual_review():
     assert "possible_profanity:cc" in result.tags
     assert "possible_profanity:xl" in result.tags
     assert "ambiguous:xl=XIN_LOI_OR_POSSIBLE_PROFANITY" in result.tags
+
+
+def test_domain_and_brand_abbreviations_are_not_confused_with_profanity():
+    from social_text_normalizer import normalize_social_text
+
+    result = normalize_social_text("clm kt bn tgdđ")
+
+    assert "Thế Giới Di Động" in result.text
+    assert "ambiguous:clm=KINH_TE_OR_POSSIBLE_PROFANITY" in result.tags
+    assert "ambiguous:kt=KINH_TE_OR_KIEN_TRUC_OR_KY_THUAT" in result.tags
+    assert "ambiguous:bn=BAN_OR_BENH_NHAN" in result.tags
+    assert "possible_profanity:clm" in result.tags
+
+
+def test_cac_expands_to_cac_only_in_plural_noun_context():
+    from social_text_normalizer import normalize_social_text
+
+    result = normalize_social_text("cac san pham cac dmm")
+
+    assert result.text == "các san pham cac dmm"
+    assert "expanded:cac=cac" in result.tags
+    assert "ambiguous:cac=POSSIBLE_PROFANITY_OR_CONTEXT" in result.tags
+    assert "profanity:dmm" in result.tags
