@@ -108,12 +108,24 @@ def refresh_content_rag(
         channel_id: build_channel_profile([doc for doc in documents if doc.channel_id == channel_id])
         for channel_id in {doc.channel_id for doc in documents if doc.channel_id}
     }
+    if purchase_intent_by_comment is None:
+        retrieval_documents = documents
+    else:
+        intent_content_keys = {
+            _source_key(str(getattr(row, "source_type", "") or ""), str(getattr(row, "video_id", "") or ""))
+            for row in rows
+            if str(getattr(row, "comment_id", "") or "") in purchase_intent_by_comment
+        }
+        retrieval_documents = [
+            document for document in documents
+            if _source_key(document.source_type, document.content_id) in intent_content_keys
+        ]
     matches_by_content: dict[tuple[str, str], list[RagRetrieval]] = {}
     profile_count = 0
     retrieval_count = 0
     skipped = 0
 
-    for document in documents:
+    for document in retrieval_documents:
         profile_payload = build_profile(document)
         channel_profile = channel_profiles.get(document.channel_id, {})
         matches = retrieve_catalog_products(
@@ -161,7 +173,7 @@ def refresh_content_rag(
         profile_count += 1
         retrieval_count += len(matches)
 
-    skipped = max(0, len(rows) - len(documents))
+    skipped = max(0, len(rows) - len(documents)) + max(0, len(documents) - len(retrieval_documents))
     return matches_by_content, RagRefreshReport(
         profiles=profile_count,
         retrievals=retrieval_count,
