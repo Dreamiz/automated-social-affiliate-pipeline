@@ -161,7 +161,6 @@ def latest_run_overview() -> dict[str, Any] | None:
 def fetch_corpus_scope(
     country: str = "VN",
     *,
-    search: str = "",
     filters: Iterable[str] | None = None,
 ) -> dict[str, Any]:
     """Return displayed-source coverage, optionally scoped to a channel search."""
@@ -741,7 +740,6 @@ def fetch_content_comments(
     label_filter: str = "all",
     flag_filter: str = "all",
     intent_filter: str = "all",
-    search: str = "",
     page: int = 1,
     page_size: int = 50,
 ) -> dict[str, Any]:
@@ -761,9 +759,6 @@ def fetch_content_comments(
         filter_sql += " AND COALESCE(result.mixed_sentiment, FALSE) IS TRUE"
     elif flag_filter == "any":
         filter_sql += " AND (COALESCE(result.sarcasm, FALSE) IS TRUE OR COALESCE(result.mixed_sentiment, FALSE) IS TRUE)"
-    if search:
-        filter_sql += " AND comment.text ILIKE %s"
-        filter_params.append(f"%{search}%")
     if intent_filter in {"purchase", "no_intent"}:
         intent_condition = "assessment.intent_label <> 'NO_INTENT'" if intent_filter == "purchase" else "assessment.intent_label = 'NO_INTENT'"
         filter_sql += f" AND EXISTS (SELECT 1 FROM insights_purchaseintentassessment assessment WHERE assessment.comment_id = comment.comment_id AND assessment.run_id = %s AND {intent_condition})"
@@ -782,9 +777,6 @@ def fetch_content_comments(
     elif flag_filter == "any":
         count_filter_sql += " AND EXISTS (SELECT 1 FROM sentiment_comment_results filtered_result WHERE filtered_result.comment_id = comment.comment_id AND filtered_result.run_id = %s AND (filtered_result.sarcasm IS TRUE OR filtered_result.mixed_sentiment IS TRUE))"
         count_params.append(selected_run)
-    if search:
-        count_filter_sql += " AND comment.text ILIKE %s"
-        count_params.append(f"%{search}%")
     if intent_filter in {"purchase", "no_intent"}:
         intent_condition = "assessment.intent_label <> 'NO_INTENT'" if intent_filter == "purchase" else "assessment.intent_label = 'NO_INTENT'"
         count_filter_sql += f" AND EXISTS (SELECT 1 FROM insights_purchaseintentassessment assessment WHERE assessment.comment_id = comment.comment_id AND assessment.run_id = %s AND {intent_condition})"

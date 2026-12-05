@@ -505,7 +505,6 @@ def content_detail(request, source_type: str, content_id: str):
     comment_label = _requested_choice(request, "comment_label", COMMENT_LABEL_OPTIONS, "all")
     comment_flag = _requested_choice(request, "comment_flag", COMMENT_FLAG_OPTIONS, "all")
     comment_intent = _requested_choice(request, "comment_intent", COMMENT_INTENT_OPTIONS, "all")
-    comment_search = request.GET.get("comment_search", "").strip()[:120]
     comments_page = fetch_content_comments(
         content_id=content_id,
         source_type=source_type,
@@ -514,7 +513,6 @@ def content_detail(request, source_type: str, content_id: str):
         label_filter=comment_label,
         flag_filter=comment_flag,
         intent_filter=comment_intent,
-        search=comment_search,
         page=_requested_page(request),
         page_size=_page_size_from_limit(comment_limit),
     )
@@ -560,7 +558,6 @@ def content_detail(request, source_type: str, content_id: str):
         "comment_label": comment_label,
         "comment_flag": comment_flag,
         "comment_intent": comment_intent,
-        "comment_search": comment_search,
         "recommendations": recommendations,
         "chart_data": chart_data,
         "has_sentiment_data": sum(chart_data["sentiment"]["values"]) > 0,
