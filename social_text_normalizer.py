@@ -111,6 +111,7 @@ _NEGATION_TARGETS = {
     "tốt", "hay", "đẹp", "ổn", "thích", "muốn", "có", "được", "phải",
     "nên", "dùng", "mua", "xem", "hiểu", "biết", "giống", "hợp",
 }
+_QUESTION_FOLLOWING = {"cô", "co", "ạ", "a", "nha", "nhé", "ha", "hả", "vậy", "vay", "?", "!", ".", ","}
 _LOCATION_PREPOSITIONS = {"đi", "ở", "tại", "về", "đến", "qua", "từ"}
 _TIME_TARGETS = {"nay", "hôm", "mai", "qua", "phải", "đã", "sẽ"}
 _DEADLINE_TARGETS = {"trễ", "sát", "quá", "qua", "gần", "chạy"}
@@ -169,6 +170,11 @@ def normalize_social_text(text: str) -> NormalizationResult:
         if lower == "tphcm":
             output.append("thành phố hồ chí minh")
             tags.add("expanded:tphcm")
+            continue
+
+        if lower == "k" and (following in _QUESTION_FOLLOWING or not following):
+            output.append("không")
+            tags.add("expanded:k=question")
             continue
 
         if lower == "k" and (following in _NEGATION_TARGETS or previous in {"này", "đó", "nó"}):

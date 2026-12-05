@@ -64,6 +64,18 @@ def test_educational_where_question_is_not_purchase_intent():
     assert result.label == "NO_INTENT"
     assert "purchase_question_or_link_request" not in result.reasons
 
+
+def test_terminal_k_is_question_not_purchase_negation():
+    from social_text_normalizer import normalize_social_text
+
+    normalized = normalize_social_text("chữ P phát ra gần giống chữ ph tiếng Việt k cô?")
+
+    assert "không cô?" in normalized.text
+    assert "expanded:k=question" in normalized.tags
+    result = analyse_purchase_intent("chữ P phát ra gần giống chữ ph tiếng Việt k cô?", final_sentiment="NEU")
+    assert result.label == "NO_INTENT"
+    assert "explicit_no_purchase" not in result.reasons
+
 def test_ambiguous_unaccented_words_are_not_forced_to_one_meaning():
     from social_text_normalizer import normalize_social_text
 
