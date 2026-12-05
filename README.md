@@ -769,6 +769,16 @@ python manage.py sync_accesstrade_catalog --merchant <merchant_tu_access_trade>
 python manage.py process_purchase_intent
 # Chỉ refresh Content Profile/RAG retrieval của một run, không tính lại intent.
 python manage.py refresh_content_rag --run-id <RUN_ID>
+
+# Build semantic vector indexes (PostgreSQL + pgvector, worker NLP only).
+# The content_product namespace stores video/short context and active products;
+# purchase_intent stores labelled intent examples for semantic review.
+python manage.py migrate
+python manage.py build_vector_rag --namespace all --run-id <RUN_ID>
+
+# Rebuild only one namespace when iterating on a model or ruleset.
+python manage.py build_vector_rag --namespace content --run-id <RUN_ID>
+python manage.py build_vector_rag --namespace intent --run-id <RUN_ID>
 python manage.py runserver
 ```
 
