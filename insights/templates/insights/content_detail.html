@@ -97,6 +97,8 @@
     <label class="select-control" for="comment-flag"><span>Cờ</span>
       <select id="comment-flag" name="comment_flag"><option value="all"{% if comment_flag == 'all' %} selected{% endif %}>Tất cả</option><option value="sarcasm"{% if comment_flag == 'sarcasm' %} selected{% endif %}>Sarcasm</option><option value="mixed"{% if comment_flag == 'mixed' %} selected{% endif %}>Mixed</option></select>
     </label>
+    <label class="comment-search-control" for="comment-search"><span>Tìm bình luận</span><input id="comment-search" name="comment_search" type="search" value="{{ comment_search }}" placeholder="Nhập từ khóa..."></label>
+    <label class="select-control" for="comment-intent"><span>Intent</span><select id="comment-intent" name="comment_intent"><option value="all"{% if comment_intent == 'all' %} selected{% endif %}>Tất cả</option><option value="purchase"{% if comment_intent == 'purchase' %} selected{% endif %}>Có purchase intent</option><option value="no_intent"{% if comment_intent == 'no_intent' %} selected{% endif %}>Không có intent</option></select></label>
     <label class="select-control" for="comment-limit"><span>Hiển thị</span>
       <select id="comment-limit" name="comment_limit">
         <option value="all"{% if comment_limit == 'all' %} selected{% endif %}>Tất cả bình luận</option>
@@ -128,9 +130,9 @@
   {% endif %}
   {% if comment_limit == 'all' and comments_page.total > comments_page.page_size %}
   <nav class="pagination" aria-label="Phân trang bình luận">
-    {% if comments_page.page > 1 %}<a class="outline-button" href="?page={{ comments_page.page|add:'-1' }}&amp;comment_sort={{ comment_sort }}&amp;comment_limit={{ comment_limit }}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang trước</a>{% endif %}
+    {% if comments_page.page > 1 %}<a class="outline-button" href="?page={{ comments_page.page|add:'-1' }}&amp;comment_sort={{ comment_sort }}&amp;comment_limit={{ comment_limit }}&amp;comment_label={{ comment_label }}&amp;comment_flag={{ comment_flag }}&amp;comment_intent={{ comment_intent }}&amp;comment_search={{ comment_search|urlencode }}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang trước</a>{% endif %}
     <span>Tất cả bình luận qua các trang, 50 dòng/trang.</span>
-    {% if comments_page.page < comment_total_pages %}<a class="outline-button" href="?page={{ comments_page.page|add:'1' }}&amp;comment_sort={{ comment_sort }}&amp;comment_limit={{ comment_limit }}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang sau</a>{% endif %}
+    {% if comments_page.page < comment_total_pages %}<a class="outline-button" href="?page={{ comments_page.page|add:'1' }}&amp;comment_sort={{ comment_sort }}&amp;comment_limit={{ comment_limit }}&amp;comment_label={{ comment_label }}&amp;comment_flag={{ comment_flag }}&amp;comment_intent={{ comment_intent }}&amp;comment_search={{ comment_search|urlencode }}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang sau</a>{% endif %}
   </nav>
   {% elif comment_limit != 'all' %}
   <p class="table-note muted">Đang hiển thị Top {{ comment_limit }} theo thứ tự đã chọn.</p>
