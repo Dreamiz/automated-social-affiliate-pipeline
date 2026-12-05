@@ -161,6 +161,7 @@ def latest_run_overview() -> dict[str, Any] | None:
 def fetch_corpus_scope(
     country: str = "VN",
     *,
+    search: str | None = None,
     filters: Iterable[str] | None = None,
 ) -> dict[str, Any]:
     """Return displayed-source coverage, optionally scoped to a channel search."""
