@@ -39,7 +39,7 @@
   </article>
   <article class="panel chart-panel">
     <p class="eyebrow">BAR CHART</p><h2>Phân bố sentiment</h2>
-    {% if has_sentiment_data %}<canvas id="sentiment-bar-chart" aria-label="Biểu đồ sentiment"></canvas><div class="chart-legend sentiment-chart-legend" aria-label="Chú giải màu sentiment"><span><i class="chart-dot chart-dot-pos"></i> Tích cực (POS)</span><span><i class="chart-dot chart-dot-neu"></i> Trung tính (NEU)</span><span><i class="chart-dot chart-dot-neg"></i> Tiêu cực (NEG)</span></div>{% else %}<p class="empty-state">Chưa có run NLP hoàn tất cho nội dung này.</p>{% endif %}
+    {% if has_sentiment_data %}<div class="chart-legend sentiment-chart-legend" aria-label="Chú giải màu sentiment"><span><i class="chart-dot chart-dot-pos"></i> Tích cực (POS)</span><span><i class="chart-dot chart-dot-neu"></i> Trung tính (NEU)</span><span><i class="chart-dot chart-dot-neg"></i> Tiêu cực (NEG)</span></div><canvas id="sentiment-bar-chart" aria-label="Biểu đồ sentiment"></canvas>{% else %}<p class="empty-state">Chưa có run NLP hoàn tất cho nội dung này.</p>{% endif %}
   </article>
   <article class="panel chart-panel">
     <p class="eyebrow">PIE CHART</p><h2>Cờ ngữ cảnh cần lưu ý</h2>
@@ -155,7 +155,7 @@
     if (sentimentCanvas) new Chart(sentimentCanvas, {
       type: "bar",
       data: { labels: chartData.sentiment.labels, datasets: [{ label: "Bình luận", data: chartData.sentiment.values, backgroundColor: ["#07845e", "#708299", "#e62117"], borderRadius: 7 }] },
-      options: { ...common, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+      options: { ...common, plugins: { ...common.plugins, legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
     });
     const contextCanvas = document.getElementById("context-pie-chart");
     if (contextCanvas) new Chart(contextCanvas, {
