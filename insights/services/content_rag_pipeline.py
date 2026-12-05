@@ -125,9 +125,39 @@ def refresh_content_rag(
     retrieval_count = 0
     skipped = 0
 
+    existing_profiles = {
+        _source_key(profile.source_type, profile.content_id): profile
+        for profile in ContentRagProfile.objects.filter(
+            source_type__in={document.source_type for document in retrieval_documents},
+            content_id__in={document.content_id for document in retrieval_documents},
+        ).prefetch_related("retrievals__product")
+    } if persist else {}
+
     for document in retrieval_documents:
         profile_payload = build_profile(document)
         channel_profile = channel_profiles.get(document.channel_id, {})
+        key = _source_key(document.source_type, document.content_id)
+        existing = existing_profiles.get(key)
+        if (
+            persist
+            and existing is not None
+            and existing.source_fingerprint == document.fingerprint()
+            and existing.retrieval_version == CONTENT_RAG_VERSION
+            and (existing.profile or {}).get("channel_profile", {}) == channel_profile
+        ):
+            matches = [
+                RagRetrieval(
+                    product=item.product,
+                    relevance_score=float(item.relevance_score),
+                    matched_terms=tuple((item.evidence or {}).get("matched_terms", ())),
+                    matched_fields=tuple((item.evidence or {}).get("matched_fields", ())),
+                )
+                for item in existing.retrievals.all()
+            ]
+            matches_by_content[key] = matches
+            profile_count += 1
+            retrieval_count += len(matches)
+            continue
         matches = retrieve_catalog_products(
             document,
             products,
@@ -135,7 +165,6 @@ def refresh_content_rag(
             channel_profile=channel_profile,
             product_terms_cache=product_terms_cache,
         )
-        key = _source_key(document.source_type, document.content_id)
         matches_by_content[key] = matches
         if not persist:
             profile_count += 1
