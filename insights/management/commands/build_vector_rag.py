@@ -1,11 +1,13 @@
 """Build pgvector indexes for content/product RAG and purchase-intent examples."""
 
 from collections import OrderedDict
+from types import SimpleNamespace
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db import connection
 
 from insights.models import AffiliateProduct, PurchaseIntentAssessment
-from insights.services.pipeline_repository import fetch_sentiment_rows, latest_completed_run_id
+from insights.services.pipeline_repository import latest_completed_run_id
 from insights.services.vector_rag import (
     EMBEDDING_MODEL,
     NAMESPACE_CONTENT,
@@ -22,6 +24,7 @@ class Command(BaseCommand):
         parser.add_argument("--run-id", default="", help="NLP run; mặc định là run COMPLETED mới nhất.")
         parser.add_argument("--namespace", choices=("all", "content", "intent"), default="all")
         parser.add_argument("--model", default=EMBEDDING_MODEL)
+        parser.add_argument("--batch-size", type=int, default=512)
         parser.add_argument("--dry-run", action="store_true")
 
     def handle(self, *args, **options):
@@ -46,7 +49,11 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING(f"DRY RUN: {len(records)} vector records for {run_id}"))
             return
         try:
-            written = upsert_records(records, model_name=options["model"])
+            written = upsert_records(
+                records,
+                model_name=options["model"],
+                batch_size=max(1, options["batch_size"]),
+            )
         except RuntimeError as exc:
             raise CommandError(str(exc)) from exc
         self.stdout.write(self.style.SUCCESS(
@@ -56,7 +63,32 @@ class Command(BaseCommand):
 
     @staticmethod
     def _content_records(run_id):
-        rows = fetch_sentiment_rows(run_id)
+        # Only one representative row per content is needed for the content
+        # namespace. Avoid loading every comment of a large NLP run just to
+        # discover the same video/short metadata repeatedly.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT DISTINCT ON (result.video_id, comment.source_type)
+                    COALESCE(result.video_id, '') AS video_id,
+                    COALESCE(result.channel_id, '') AS channel_id,
+                    COALESCE(channel.name, '') AS channel_name,
+                    comment.source_type,
+                    COALESCE(NULLIF(result.result_payload ->> 'video_title', ''), video.title, short.title, '') AS content_title,
+                    COALESCE(NULLIF(result.result_payload ->> 'category', ''), video.category, short.category, '') AS content_category,
+                    COALESCE(video.description, short.description, '') AS content_description
+                FROM sentiment_comment_results AS result
+                INNER JOIN youtube_comments AS comment ON comment.comment_id = result.comment_id
+                LEFT JOIN youtube_channels AS channel ON channel.channel_id = result.channel_id
+                LEFT JOIN videos AS video ON comment.source_type = 'video' AND video.video_id = result.video_id
+                LEFT JOIN youtube_shorts AS short ON comment.source_type = 'short' AND short.video_id = result.video_id
+                WHERE result.run_id = %s
+                ORDER BY result.video_id, comment.source_type, result.comment_id
+                """,
+                [run_id],
+            )
+            columns = [column[0] for column in cursor.description]
+            rows = [SimpleNamespace(**dict(zip(columns, row))) for row in cursor.fetchall()]
         grouped = OrderedDict()
         for row in rows:
             key = f"{row.source_type}:{row.video_id}"
@@ -96,5 +128,7 @@ class Command(BaseCommand):
                     "requires_review": assessment.requires_review,
                 },
             )
-            for assessment in PurchaseIntentAssessment.objects.filter(run_id=run_id)
+            for assessment in PurchaseIntentAssessment.objects.filter(run_id=run_id).exclude(
+                intent_label=PurchaseIntentAssessment.IntentLabel.NO_INTENT
+            )
         ]

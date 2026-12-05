@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Iterable
 
 from django.db import connection
+from django.db import transaction
 
 
 EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
@@ -39,7 +40,12 @@ def _provider(model_name: str = EMBEDDING_MODEL):
             "Thiếu sentence-transformers. Cài requirements.txt ở worker NLP "
             "trước khi build vector RAG."
         ) from exc
-    return SentenceTransformer(model_name)
+    try:
+        import torch
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+    except ImportError:  # pragma: no cover - sentence-transformers brings torch
+        device = "cpu"
+    return SentenceTransformer(model_name, device=device)
 
 
 def _ensure_postgres() -> None:
@@ -65,30 +71,39 @@ def upsert_records(
             batch = records[start : start + batch_size]
             embeddings = model.encode(
                 [record.text for record in batch],
+                batch_size=batch_size,
                 normalize_embeddings=True,
                 show_progress_bar=False,
             )
-            for record, embedding in zip(batch, embeddings):
-                cursor.execute(
+            params = [
+                (
+                    record.namespace,
+                    record.source_key,
+                    record.text,
+                    _json(record.metadata),
+                    _vector_literal(embedding),
+                )
+                for record, embedding in zip(batch, embeddings)
+            ]
+            with transaction.atomic():
+                from psycopg2.extras import execute_values
+
+                execute_values(
+                    cursor,
                     """
                     INSERT INTO insights_rag_embedding
                         (namespace, source_key, text_content, metadata, embedding, updated_at)
-                    VALUES (%s, %s, %s, %s::jsonb, %s::vector, NOW())
+                    VALUES %s
                     ON CONFLICT (namespace, source_key) DO UPDATE SET
                         text_content = EXCLUDED.text_content,
                         metadata = EXCLUDED.metadata,
                         embedding = EXCLUDED.embedding,
                         updated_at = NOW()
                     """,
-                    [
-                        record.namespace,
-                        record.source_key,
-                        record.text,
-                        _json(record.metadata),
-                        _vector_literal(embedding),
-                    ],
+                    params,
+                    template="(%s, %s, %s, %s::jsonb, %s::vector, NOW())",
                 )
-                count += 1
+            count += len(params)
     return count
 
 
@@ -119,7 +134,15 @@ def search_records(
             [_vector_literal(embedding), namespace, _vector_literal(embedding), limit],
         )
         columns = [column[0] for column in cursor.description]
-        return [dict(zip(columns, row)) for row in cursor.fetchall()]
+        results = []
+        for row in cursor.fetchall():
+            item = dict(zip(columns, row))
+            if isinstance(item.get("metadata"), str):
+                import json
+
+                item["metadata"] = json.loads(item["metadata"])
+            results.append(item)
+        return results
 
 
 def _json(value: object) -> str:
