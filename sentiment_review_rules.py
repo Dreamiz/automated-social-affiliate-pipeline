@@ -29,7 +29,7 @@ RULE_PROFILES = {RULE_PROFILE_BASELINE, RULE_PROFILE_CANDIDATE}
 # Shopee short link such as ``https://s.shopee.vn/...`` previously contained
 # the literal string ``/s`` and was incorrectly treated as a sarcasm marker.
 URL_PATTERN = re.compile(r"(?:https?://|www\.)[^\s<>()]+", flags=re.IGNORECASE)
-SOCIAL_NEGATION_ALIASES = ("ko", "kh", "hok", "hong")
+SOCIAL_NEGATION_ALIASES = ("k", "ko", "kh", "hok", "hong", "hông", "khum")
 # ``thấy`` is intentionally included here: phrases such as ``chẳng thấy
 # chán`` negate the negative cue ``chán`` and express a positive experience.
 NEGATION_BRIDGE_WORDS = ("bị", "hư", "còn", "hề", "bao", "giờ", "được", "có", "thể", "thấy")
@@ -445,6 +445,11 @@ def analyse_review_rules(
     )
     active_neg_hits = [hit for hit in neg_hits if hit.clause not in resolved_issue_clauses]
     resolved_negative_suppressed = len(active_neg_hits) != len(neg_hits)
+    phobert_positive_conflict = (
+        phobert_label.strip().upper() == "NEG"
+        and bool(pos_hits)
+        and not active_neg_hits
+    )
     aspects = sorted({hit.aspect for hit in hits if hit.aspect != "general"})
 
     sarcasm_score = 0.0
@@ -468,8 +473,9 @@ def analyse_review_rules(
         sarcasm_score += 0.38
         sarcasm_evidence.append("positive_surface_followed_by_negative_outcome")
     if laughter and pos_hits and active_neg_hits:
-        sarcasm_score += 0.14
-        sarcasm_evidence.append(f"ironic_laughter_or_emoji={','.join(laughter)}")
+        # Emoji/laughter is only supporting evidence.  It must never be the
+        # reason a comment crosses the sarcasm threshold by itself.
+        sarcasm_evidence.append(f"supporting_laughter_or_emoji={','.join(laughter)}")
     if pos_hits and active_neg_hits and len(clauses) == 1:
         sarcasm_score += 0.16
         sarcasm_evidence.append("opposite_polarities_in_one_clause")
@@ -599,6 +605,11 @@ def analyse_review_rules(
         evaluation_bucket = "MODEL_DISAGREEMENT"
         manual = True
         reasons.append("PhoBERT và Qwen dự đoán khác nhau")
+    elif phobert_positive_conflict:
+        validation_status = "REVIEW_PHOBERT_POSITIVE_CONFLICT"
+        evaluation_bucket = "PHOBERT_NEGATIVE_POSITIVE_CUE_CONFLICT"
+        manual = True
+        reasons.append("PhoBERT NEG nhưng rule phát hiện tín hiệu tích cực rõ ràng")
     elif sarcasm_label == "UNCERTAIN" or mixed_label == "UNCERTAIN":
         validation_status = "REVIEW_RULE_UNCERTAIN"
         evaluation_bucket = "COMPLEX_UNCERTAIN"

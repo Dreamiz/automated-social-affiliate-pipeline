@@ -10,6 +10,7 @@ import psycopg2
 from dotenv import load_dotenv
 from transformers import pipeline
 from underthesea import word_tokenize, pos_tag
+from nlp_text_preprocessing import prepare_model_text
 
 
 # ============================================================
@@ -95,7 +96,7 @@ POSITIVE_CUES = [
     "nhanh", "tôn dáng", "ưng ý", "vượt mong đợi",
     "nhiệt tình", "mát mẻ", "sang", "bền",
     "điểm 10", "thông minh", "đáng tiền",
-    "đỉnh cao", "xịn", "hời", "kĩ", "chuẩn",
+    "đỉnh cao", "xịn", "hời", "kĩ", "chuẩn", "hay", "tốt", "hữu ích",
     "mát rượi"
 ]
 
@@ -161,7 +162,10 @@ def phobert_predict_batch(
 
     for chunk_start in range(0, total, PHOBERT_INPUT_CHUNK_SIZE):
         chunk = texts[chunk_start:chunk_start + PHOBERT_INPUT_CHUNK_SIZE]
-        processed_texts = [tokenize_for_phobert(text) for text in chunk]
+        processed_texts = [
+            tokenize_for_phobert(prepare_model_text(text))
+            for text in chunk
+        ]
         predictions = emotion_analyzer(
             processed_texts,
             batch_size=batch_size,

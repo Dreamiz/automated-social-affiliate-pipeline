@@ -18,6 +18,16 @@ def test_sarcasm_needs_contradictory_negative_outcome():
     assert result.mixed_label != "TRUE"
 
 
+def test_emoji_is_not_sufficient_evidence_for_sarcasm():
+    result = analyse_review_rules(
+        "Hay quá 😂 nhưng máy hơi lag.",
+        phobert_label="POS",
+        phobert_score=0.60,
+    )
+    assert result.sarcasm_label != "TRUE"
+    assert any("supporting_laughter_or_emoji" in item for item in result.sarcasm_evidence)
+
+
 def test_neutral_question_is_not_mixed_or_sarcasm():
     result = analyse_review_rules("Máy này giá bao nhiêu vậy shop?")
     assert result.sarcasm_label == "FALSE"
@@ -54,6 +64,29 @@ def test_model_disagreement_requires_review():
     )
     assert result.validation_status == "REVIEW_MODEL_DISAGREEMENT"
     assert result.manual_review_required is True
+
+
+def test_negative_phobert_with_clear_positive_cue_requires_review():
+    result = analyse_review_rules(
+        "Hay, làm clip dài hơn tí chị nhé",
+        phobert_label="NEG",
+        phobert_score=0.95,
+    )
+
+    assert result.positive_evidence == ["hay@clause1:general"]
+    assert result.validation_status == "REVIEW_PHOBERT_POSITIVE_CONFLICT"
+    assert result.manual_review_required is True
+
+
+def test_negated_positive_word_does_not_create_positive_conflict():
+    result = analyse_review_rules(
+        "Không hay như video trước",
+        phobert_label="NEG",
+        phobert_score=0.95,
+    )
+
+    assert result.positive_evidence == []
+    assert result.validation_status != "REVIEW_PHOBERT_POSITIVE_CONFLICT"
 
 
 def test_human_evaluation_is_not_fabricated_without_reference():
