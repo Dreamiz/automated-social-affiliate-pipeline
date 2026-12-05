@@ -72,7 +72,14 @@
           <td>{{ item.like_count }}</td>
           <td>{{ item.comment_count }}</td>
           <td>{% if item.published_at %}{{ item.published_at|date:"d/m/Y" }}{% else %}<span class="muted">—</span>{% endif %}</td>
-          <td><span class="sentiment-pill sentiment-{{ item.final_label|lower }}">{{ item.label_display }}</span></td>
+          <td class="sentiment-distribution-cell">
+            {% if item.sentiment_total %}
+              <div class="sentiment-distribution" role="img" aria-label="Tích cực {{ item.pos_percent }} phần trăm, trung lập {{ item.neu_percent }} phần trăm, tiêu cực {{ item.neg_percent }} phần trăm">
+                <span class="sentiment-segment sentiment-segment-pos" style="width:{{ item.pos_percent }}%" title="Tích cực: {{ item.pos_percent }}%"></span><span class="sentiment-segment sentiment-segment-neu" style="width:{{ item.neu_percent }}%" title="Trung lập: {{ item.neu_percent }}%"></span><span class="sentiment-segment sentiment-segment-neg" style="width:{{ item.neg_percent }}%" title="Tiêu cực: {{ item.neg_percent }}%"></span>
+              </div>
+              <div class="sentiment-distribution-labels"><span class="sentiment-label-pos">POS {{ item.pos_percent }}%</span><span class="sentiment-label-neu">NEU {{ item.neu_percent }}%</span><span class="sentiment-label-neg">NEG {{ item.neg_percent }}%</span></div>
+            {% else %}<span class="muted">Chưa có dữ liệu</span>{% endif %}
+          </td>
         </tr>
       {% endfor %}
       </tbody>

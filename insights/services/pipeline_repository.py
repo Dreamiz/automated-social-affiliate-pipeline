@@ -623,6 +623,16 @@ def fetch_content_page(
                            ORDER BY label_count DESC, final_sentiment ASC
                        ) AS label_rank
                 FROM label_counts
+            ),
+            sentiment_counts AS (
+                SELECT
+                    video_id,
+                    COUNT(*) FILTER (WHERE final_sentiment = 'POS') AS pos_count,
+                    COUNT(*) FILTER (WHERE final_sentiment = 'NEU') AS neu_count,
+                    COUNT(*) FILTER (WHERE final_sentiment = 'NEG') AS neg_count
+                FROM sentiment_comment_results
+                WHERE run_id = %s AND channel_id = %s
+                GROUP BY video_id
             )
             SELECT
                 item.video_id,
@@ -634,10 +644,14 @@ def fetch_content_page(
                 COALESCE(item.like_count, 0) AS like_count,
                 item.published_at,
                 COALESCE(comment_counts.comment_count, 0) AS comment_count,
+                COALESCE(sentiment_counts.pos_count, 0) AS pos_count,
+                COALESCE(sentiment_counts.neu_count, 0) AS neu_count,
+                COALESCE(sentiment_counts.neg_count, 0) AS neg_count,
                 COALESCE(ranked_labels.final_sentiment, '') AS final_label
             FROM {table} item
             LEFT JOIN comment_counts ON comment_counts.video_id = item.video_id
             LEFT JOIN ranked_labels ON ranked_labels.video_id = item.video_id AND ranked_labels.label_rank = 1
+            LEFT JOIN sentiment_counts ON sentiment_counts.video_id = item.video_id
             WHERE item.channel_id = %s
               AND (%s = '' OR item.title ILIKE %s OR item.video_id ILIKE %s)
             ORDER BY {order_by}
@@ -646,6 +660,8 @@ def fetch_content_page(
             [
                 channel_id,
                 source_type,
+                selected_run,
+                channel_id,
                 selected_run,
                 channel_id,
                 channel_id,
@@ -665,8 +681,13 @@ def fetch_content_page(
             "page_size": page_size,
             "source_name": source_name,
         }
-    _normalise_rows(rows, ("duration", "view_count", "like_count", "comment_count"))
+    _normalise_rows(rows, ("duration", "view_count", "like_count", "comment_count", "pos_count", "neu_count", "neg_count"))
     for item in rows:
+        sentiment_total = item["pos_count"] + item["neu_count"] + item["neg_count"]
+        item["sentiment_total"] = sentiment_total
+        for label in ("pos", "neu", "neg"):
+            count = item[f"{label}_count"]
+            item[f"{label}_percent"] = round((count / sentiment_total) * 100, 1) if sentiment_total else 0
         item["label_display"] = {"POS": "Tích cực", "NEG": "Tiêu cực", "NEU": "Trung lập/thông tin"}.get(
             item["final_label"], "Đang phân tích"
         )
