@@ -48,13 +48,21 @@ def test_unaccented_purchase_questions_are_research_or_consideration():
         "xin thong tin sp nay, ten gi va mua o dau?",
         final_sentiment="NEU",
     )
-
     assert result.label in {"CONSIDERING", "RESEARCHING", "READY_TO_BUY"}
     assert (
         "purchase_question_or_link_request" in result.reasons
         or "product_research_signal" in result.reasons
     )
 
+
+def test_educational_where_question_is_not_purchase_intent():
+    result = analyse_purchase_intent(
+        "Âm /l/ khó quá cô ạ, em không nghe rõ cô nói để lưỡi ở đâu.",
+        final_sentiment="NEU",
+    )
+
+    assert result.label == "NO_INTENT"
+    assert "purchase_question_or_link_request" not in result.reasons
 
 def test_ambiguous_unaccented_words_are_not_forced_to_one_meaning():
     from social_text_normalizer import normalize_social_text

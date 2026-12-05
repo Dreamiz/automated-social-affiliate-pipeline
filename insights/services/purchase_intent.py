@@ -24,14 +24,24 @@ CONSIDERING_PATTERNS = (
     r"\b(cho|cho minh|cho em|cho toi)\s+(mình|em|tôi)?\s*xin\s+(link|địa chỉ|dia chi|shop|thông tin|thong tin|tên|ten)\b",
     r"\bxin\s+(link|địa chỉ|dia chi|shop|thông tin|thong tin|tên|ten)\b",
     r"\blink\s*(mua|sản phẩm|shop)?\b",
-    r"\b(ở đâu|o dau|chỗ nào|cho nao)\b",
     r"\bso sánh\b.*\b(mua|chọn)\b",
 )
 RESEARCH_PATTERNS = (
     r"\b(review|trải nghiệm|dùng có tốt|có bền|có ổn)\b",
     r"\b(tư vấn|gợi ý|nên chọn|nên mua)\b",
-    r"\b(thông số|thong so|thông tin|thong tin)\b",
+    r"\b(thông số|thong so)\b",
     r"\b(tên|ten)\s+(sản phẩm|san pham|mẫu|mau|shop|cái này|cai nay)\b",
+)
+COMMERCE_CONTEXT_PATTERNS = (
+    r"\b(sản phẩm|san pham|sp|mẫu|mau|shop|giá|gia|mua|bán|ban|đặt|dat|order|link|"
+    r"địa chỉ|dia chi|chốt|chon|shopee|tiki|lazada|affiliate)\b",
+)
+GENERIC_CONSIDERING_PATTERNS = (
+    r"\b(ở đâu|o dau|chỗ nào|cho nao)\b",
+    r"\b(giá|gia|bao nhiêu|bao nhieu|còn hàng|con hang)\b",
+)
+GENERIC_RESEARCH_PATTERNS = (
+    r"\b(thông tin|thong tin|tên|ten)\b",
 )
 NO_BUY_PATTERNS = (
     r"\b(không|ko|chẳng|chua)\s+(mua|đặt|cần mua)\b",
@@ -77,6 +87,10 @@ def analyse_purchase_intent(
     ready = _matches(READY_PATTERNS, normalized)
     considering = _matches(CONSIDERING_PATTERNS, normalized)
     researching = _matches(RESEARCH_PATTERNS, normalized)
+    has_commerce_context = bool(_matches(COMMERCE_CONTEXT_PATTERNS, normalized))
+    if has_commerce_context:
+        considering.extend(_matches(GENERIC_CONSIDERING_PATTERNS, normalized))
+        researching.extend(_matches(GENERIC_RESEARCH_PATTERNS, normalized))
 
     if no_buy:
         score -= 90
