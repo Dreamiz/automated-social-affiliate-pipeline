@@ -200,6 +200,7 @@ def retrieve_catalog_products(
     limit: int = 5,
     minimum_score: float = 0.12,
     channel_profile: dict[str, object] | None = None,
+    product_terms_cache: dict[int, set[str]] | None = None,
 ) -> list[RagRetrieval]:
     """Retrieve catalog records using weighted evidence from a content document.
 
@@ -219,12 +220,14 @@ def retrieve_catalog_products(
 
     retrieved: list[RagRetrieval] = []
     for product in products:
-        product_terms = _terms(" ".join((
-            product.name,
-            product.category,
-            product.description,
-            product.keywords,
-        )))
+        product_terms = (product_terms_cache or {}).get(product.id)
+        if product_terms is None:
+            product_terms = _terms(" ".join((
+                product.name,
+                product.category,
+                product.description,
+                product.keywords,
+            )))
         category_fit = _category_affinity(document.category, product.category)
         channel_fit = _channel_product_fit(channel_profile or {}, product.category)
         matched = all_terms.intersection(product_terms)
