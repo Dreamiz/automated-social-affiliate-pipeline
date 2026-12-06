@@ -351,6 +351,19 @@ def fetch_channel_suggestions(
     return rows
 
 
+def fetch_channel_status_inputs(country: str = "VN") -> list[dict[str, Any]]:
+    """Read current channel metrics for category-relative status classification."""
+    try:
+        return _query_rows(
+            """SELECT channel_id, category, views, subscribers
+               FROM youtube_channels
+               WHERE UPPER(COALESCE(country, '')) = %s""",
+            [(country or "VN").upper()],
+        )
+    except DatabaseError:
+        return []
+
+
 def fetch_channel_page(
     *,
     run_id: str | None,

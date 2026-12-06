@@ -80,13 +80,13 @@
             <th>Bình luận Short</th>
             <th>Total views</th>
             <th>Subscribers</th>
-            <th>Trạng thái</th>
+            <th>Trạng thái <button type="button" class="channel-status-help" aria-label="Giải thích nhãn trạng thái" aria-haspopup="dialog" aria-controls="channel-status-dialog" onclick="document.getElementById('channel-status-dialog').showModal()">?</button></th>
             <th>Intent / affiliate</th>
           </tr>
         </thead>
         <tbody>
         {% for row in channel_page.items %}
-          <tr>
+          <tr class="{% if row.channel_status %}channel-status-row status-{{ row.channel_status_css }}{% endif %}" data-channel-status="{{ row.channel_status }}">
             <td class="channel-name-cell">
               <div class="channel-name-with-thumbnail">
                 <span class="channel-thumbnail{% if not row.thumbnail_url %} channel-thumbnail-missing{% endif %}" aria-hidden="true">
@@ -104,7 +104,7 @@
             <td>{{ row.short_comment_count }}</td>
             <td>{{ row.total_views }}</td>
             <td>{{ row.subscribers }}</td>
-            <td aria-label="Trạng thái NLP chưa hiển thị">&mdash;</td>
+            <td>{% if row.channel_status %}<span class="channel-status-badge status-{{ row.channel_status_css }}">{{ row.channel_status }}</span>{% else %}<span class="muted" title="Chưa đủ dữ liệu cùng nhóm thể loại để phân loại">&mdash;</span>{% endif %}</td>
             <td>
               {% if row.intent_signal_count %}
                 <strong>{{ row.intent_signal_count }}</strong> tín hiệu mua
@@ -129,6 +129,19 @@
     <p class="empty-state">Dashboard chưa đọc được schema vận hành. Chạy <code>python manage.py bootstrap_operational_schema</code> rồi tải lại trang.</p>
   {% endif %}
 </section>
+
+<dialog id="channel-status-dialog" class="channel-status-dialog" aria-labelledby="channel-status-title">
+  <h2 id="channel-status-title">Giải thích trạng thái kênh</h2>
+  <p>So sánh lượt xem và người đăng ký với các kênh cùng thể loại bằng Gaussian Naive Bayes.</p>
+  <ul>
+    <li><span class="status-viral">●</span> <strong>Viral:</strong> lượt xem cao, người đăng ký cao.</li>
+    <li><span class="status-trend">●</span> <strong>Trend:</strong> lượt xem cao, người đăng ký thấp.</li>
+    <li><span class="status-developing">●</span> <strong>Developing:</strong> lượt xem thấp, người đăng ký cao.</li>
+    <li><span class="status-notviral">●</span> <strong>NotViral:</strong> lượt xem và người đăng ký ở nhóm thấp.</li>
+  </ul>
+  <p>Trạng thái phản ánh quy mô tương đối tại thời điểm thu thập, không đo tốc độ tăng trưởng.</p>
+  <form method="dialog"><button class="outline-button">Đóng</button></form>
+</dialog>
 
 <section class="two-column lower-dashboard">
   <article class="panel">

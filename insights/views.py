@@ -20,6 +20,7 @@ from .models import (
     PurchaseIntentAssessment,
 )
 from .services.pipeline_repository import (
+    fetch_channel_status_inputs,
     fetch_channel,
     fetch_channel_page,
     fetch_channel_suggestions,
@@ -35,6 +36,7 @@ from .services.pipeline_repository import (
     latest_run_overview,
 )
 from .services.content_rag import CONTENT_RAG_VERSION
+from .services.channel_status import classify_channels
 from .services.recommendations import rank_products
 
 
@@ -360,6 +362,11 @@ def dashboard(request):
         page_size=CONTENT_PAGE_SIZE,
     )
     _enrich_channel_intent_metrics(channel_page["items"], run_id)
+    status_by_channel = classify_channels(fetch_channel_status_inputs(DEFAULT_COUNTRY))
+    for item in channel_page["items"]:
+        status = status_by_channel.get(str(item["channel_id"]))
+        item["channel_status"] = status or ""
+        item["channel_status_css"] = status.lower() if status else ""
 
     intent_metrics, high_intent, assessment_count = _assessment_dashboard_data(
         run_id,
