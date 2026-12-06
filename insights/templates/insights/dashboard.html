@@ -69,6 +69,12 @@
     <span class="search-status" aria-live="polite"></span>
   </form>
   {% if channel_page.items %}
+    <div class="channel-status-filters" role="group" aria-label="Làm nổi bật kênh theo trạng thái">
+      <button type="button" class="channel-status-filter status-viral" data-status-filter="Viral" aria-pressed="false">Viral</button>
+      <button type="button" class="channel-status-filter status-trend" data-status-filter="Trend" aria-pressed="false">Trend</button>
+      <button type="button" class="channel-status-filter status-developing" data-status-filter="Developing" aria-pressed="false">Developing</button>
+      <button type="button" class="channel-status-filter status-notviral" data-status-filter="NotViral" aria-pressed="false">NotViral</button>
+    </div>
     <div class="table-wrap channel-table-wrap paginated-table-wrap" role="region" aria-label="Bảng kênh Việt Nam" tabindex="0">
       <table class="channel-table">
         <thead>
@@ -80,7 +86,7 @@
             <th>Bình luận Short</th>
             <th>Total views</th>
             <th>Subscribers</th>
-            <th>Trạng thái <button type="button" class="channel-status-help" aria-label="Giải thích nhãn trạng thái" aria-haspopup="dialog" aria-controls="channel-status-dialog" onclick="document.getElementById('channel-status-dialog').showModal()">?</button></th>
+            <th><span class="channel-status-heading">Trạng thái <button type="button" class="channel-status-help" aria-label="Giải thích nhãn trạng thái" aria-haspopup="dialog" aria-controls="channel-status-dialog" onclick="document.getElementById('channel-status-dialog').showModal()">?</button></span></th>
             <th>Intent / affiliate</th>
           </tr>
         </thead>
@@ -182,6 +188,21 @@
 
 {% block scripts %}
 <script>
+  (() => {
+    const buttons = [...document.querySelectorAll('[data-status-filter]')];
+    const rows = [...document.querySelectorAll('.channel-table tbody [data-channel-status]')];
+    function updateHighlights() {
+      const selected = new Set(buttons.filter(button => button.getAttribute('aria-pressed') === 'true').map(button => button.dataset.statusFilter));
+      rows.forEach(row => {
+        row.classList.toggle('status-highlighted', selected.has(row.dataset.channelStatus));
+        row.classList.toggle('status-dimmed', selected.size > 0 && !selected.has(row.dataset.channelStatus));
+      });
+    }
+    buttons.forEach(button => button.addEventListener('click', () => {
+      button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+      updateHighlights();
+    }));
+  })();
   (() => {
     const form = document.querySelector('[data-live-search]');
     const input = form?.querySelector('input[name="q"]');

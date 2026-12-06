@@ -2,14 +2,24 @@
    compact links. Kept separate from the legacy generated stylesheet so each
    visual correction remains reviewable. */
 
-.channel-status-help { border:1px solid currentColor; border-radius:50%; background:transparent; color:inherit; cursor:pointer; font-weight:800; height:1.45rem; width:1.45rem; margin-left:.3rem; }
+.channel-status-heading { display:inline-flex; align-items:center; gap:.35rem; white-space:nowrap; }
+.channel-status-help { display:inline-flex; align-items:center; justify-content:center; flex:none; border:1px solid currentColor; border-radius:50%; background:transparent; color:inherit; cursor:pointer; font-weight:800; line-height:1; height:1.3rem; width:1.3rem; padding:0; }
 .channel-status-help:focus-visible { outline:3px solid #4d70d7; outline-offset:2px; }
+.channel-status-filters { display:flex; flex-wrap:wrap; justify-content:center; gap:.8rem; margin:0 0 1rem; }
+.channel-status-filter { border:2px solid transparent; border-radius:10px; color:#fff; cursor:pointer; font:inherit; font-weight:750; min-width:105px; padding:.5rem .9rem; }
+.channel-status-filter.status-viral { background:#509e35; }
+.channel-status-filter.status-trend { background:#4d70d7; }
+.channel-status-filter.status-developing { background:#e3cc45; color:#242424; }
+.channel-status-filter.status-notviral { background:#cf4328; }
+.channel-status-filter[aria-pressed="true"] { outline:3px solid currentColor; outline-offset:2px; }
+.channel-status-filter:focus-visible { outline:3px solid #fff; outline-offset:2px; }
 .channel-status-row.status-viral { --status-color:#509e35; --status-tint:rgba(80,158,53,.10); }
 .channel-status-row.status-trend { --status-color:#4d70d7; --status-tint:rgba(77,112,215,.10); }
 .channel-status-row.status-developing { --status-color:#e3cc45; --status-tint:rgba(227,204,69,.13); }
 .channel-status-row.status-notviral { --status-color:#cf4328; --status-tint:rgba(207,67,40,.10); }
-.channel-status-row { background:var(--status-tint); }
-.channel-status-row td:first-child { box-shadow:inset 4px 0 var(--status-color); }
+.channel-table tbody tr.channel-status-row.status-highlighted { background:var(--status-tint); }
+.channel-status-row.status-highlighted td:first-child { box-shadow:inset 4px 0 var(--status-color); }
+.channel-status-row.status-dimmed { opacity:.42; }
 .channel-status-badge { display:inline-block; border-radius:9px; padding:.35rem .6rem; font-weight:800; white-space:nowrap; color:#fff; }
 .channel-status-badge.status-viral { background:#509e35; }
 .channel-status-badge.status-trend { background:#4d70d7; }
