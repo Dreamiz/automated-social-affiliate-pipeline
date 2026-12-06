@@ -5,7 +5,14 @@
 .channel-status-heading { display:inline-flex; align-items:center; gap:.35rem; white-space:nowrap; }
 .channel-status-help { display:inline-flex; align-items:center; justify-content:center; flex:none; border:1px solid currentColor; border-radius:50%; background:transparent; color:inherit; cursor:pointer; font-weight:800; line-height:1; height:1.3rem; width:1.3rem; padding:0; }
 .channel-status-help:focus-visible { outline:3px solid #4d70d7; outline-offset:2px; }
-.channel-list-controls { justify-content:center; }
+.table-panel > .channel-list-controls { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; }
+.channel-list-controls .page-previous { grid-column:1; justify-self:start; }
+.channel-list-controls .channel-status-filters { grid-column:2; justify-self:center; }
+.channel-list-controls .page-next { grid-column:3; justify-self:end; }
+@media (max-width:850px) {
+  .table-panel > .channel-list-controls { display:flex; justify-content:center; }
+  .channel-list-controls .channel-status-filters { order:-1; width:100%; }
+}
 .channel-status-filters { display:flex; flex-wrap:wrap; justify-content:center; gap:.6rem; margin:0; }
 .channel-status-filter { border:2px solid transparent; border-radius:10px; color:#fff; cursor:pointer; font:inherit; font-weight:750; min-width:105px; padding:.5rem .9rem; }
 .channel-status-filter.status-viral { background:#509e35; }
