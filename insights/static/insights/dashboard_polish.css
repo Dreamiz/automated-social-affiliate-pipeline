@@ -5,7 +5,9 @@
 .channel-status-heading { display:inline-flex; align-items:center; gap:.35rem; white-space:nowrap; }
 .channel-status-help { display:inline-flex; align-items:center; justify-content:center; flex:none; border:1px solid currentColor; border-radius:50%; background:transparent; color:inherit; cursor:pointer; font-weight:800; line-height:1; height:1.3rem; width:1.3rem; padding:0; }
 .channel-status-help:focus-visible { outline:3px solid #4d70d7; outline-offset:2px; }
-.channel-status-filters { display:flex; flex-wrap:wrap; justify-content:center; gap:.8rem; margin:1.25rem 0 0; }
+.channel-list-controls { justify-content:center; }
+.channel-status-filters { display:flex; flex-wrap:wrap; justify-content:center; gap:.6rem; margin:0; }
+.channel-list-controls > span { white-space:nowrap; }
 .channel-status-filter { border:2px solid transparent; border-radius:10px; color:#fff; cursor:pointer; font:inherit; font-weight:750; min-width:105px; padding:.5rem .9rem; }
 .channel-status-filter.status-viral { background:#509e35; }
 .channel-status-filter.status-trend { background:#4d70d7; }

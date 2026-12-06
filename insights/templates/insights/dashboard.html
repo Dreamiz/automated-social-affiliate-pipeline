@@ -118,14 +118,14 @@
         </tbody>
       </table>
     </div>
-    <div class="channel-status-filters" role="group" aria-label="Làm nổi bật kênh theo trạng thái">
-      <button type="button" class="channel-status-filter status-viral" data-status-filter="Viral" aria-pressed="false">Viral</button>
-      <button type="button" class="channel-status-filter status-trend" data-status-filter="Trend" aria-pressed="false">Trend</button>
-      <button type="button" class="channel-status-filter status-developing" data-status-filter="Developing" aria-pressed="false">Developing</button>
-      <button type="button" class="channel-status-filter status-notviral" data-status-filter="NotViral" aria-pressed="false">NotViral</button>
-    </div>
-    <nav class="pagination" aria-label="Phân trang kênh">
+    <nav class="pagination channel-list-controls" aria-label="Bộ lọc trạng thái và phân trang kênh">
       {% if channel_page.page > 1 %}<a class="outline-button" href="?page={{ channel_page.page|add:'-1' }}{% if channel_filter_query %}&amp;{{ channel_filter_query }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang trước</a>{% endif %}
+      <div class="channel-status-filters" role="group" aria-label="Làm nổi bật kênh theo trạng thái">
+        <button type="button" class="channel-status-filter status-viral" data-status-filter="Viral" aria-pressed="false">Viral</button>
+        <button type="button" class="channel-status-filter status-trend" data-status-filter="Trend" aria-pressed="false">Trend</button>
+        <button type="button" class="channel-status-filter status-developing" data-status-filter="Developing" aria-pressed="false">Developing</button>
+        <button type="button" class="channel-status-filter status-notviral" data-status-filter="NotViral" aria-pressed="false">NotViral</button>
+      </div>
       <span>{{ channel_page.total }} kênh · hiển thị tối đa {{ channel_page.page_size }} kênh/trang</span>
       {% if channel_page.page < total_pages %}<a class="outline-button" href="?page={{ channel_page.page|add:'1' }}{% if channel_filter_query %}&amp;{{ channel_filter_query }}{% endif %}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}{% if run_id %}&amp;run_id={{ run_id|urlencode }}{% endif %}">Trang sau</a>{% endif %}
     </nav>
