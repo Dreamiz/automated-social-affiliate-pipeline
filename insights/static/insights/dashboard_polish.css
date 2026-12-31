@@ -335,3 +335,11 @@ html[data-theme="dark"] .sidebar-nav a:hover,html[data-theme="dark"] .sidebar-na
 .status-dot-1 { background:#509e35; } .status-dot-2 { background:#4d70d7; } .status-dot-3 { background:#d2b930; } .status-dot-4 { background:#cf4328; } .status-dot-5 { background:#8b98ab; }
 .status-chart-note { color:var(--muted); font-size:.78rem; line-height:1.45; margin:1rem 0 0; }
 @media (max-width:360px) { .status-chart-values { grid-template-columns:minmax(0,1fr); } .status-chart-values li:last-child { grid-column:auto; } }
+
+/* Subtle emphasis for overview metrics on devices with a pointing cursor. */
+@media (hover:hover) {
+  .scope-breakdown .scope-metric { border-radius:8px; transition:background-color .18s ease; }
+  .scope-breakdown .scope-metric:hover { background-color:rgba(20,32,52,.055); }
+  html[data-theme="dark"] .scope-breakdown .scope-metric:hover { background-color:rgba(0,0,0,.19); }
+}
+@media (prefers-reduced-motion:reduce) { .scope-breakdown .scope-metric { transition:none; } }
