@@ -343,3 +343,6 @@ html[data-theme="dark"] .sidebar-nav a:hover,html[data-theme="dark"] .sidebar-na
   html[data-theme="dark"] .scope-breakdown .scope-metric:hover { background-color:rgba(0,0,0,.19); }
 }
 @media (prefers-reduced-motion:reduce) { .scope-breakdown .scope-metric { transition:none; } }
+
+/* Give metric hover backgrounds room above and below their contents. */
+.scope-breakdown .scope-metric { padding-top:.7rem; padding-bottom:.7rem; }
