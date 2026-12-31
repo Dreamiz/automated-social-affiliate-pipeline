@@ -151,10 +151,12 @@ html[data-theme="dark"] .comment-expand, html[data-theme="dark"] .comment-origin
 
 .short-scope i::after { background: var(--shopee); }
 .scope-total {
-  align-items: end;
+  align-items: center;
   border-top: 1px solid var(--line);
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .65rem 1rem;
+  justify-content: flex-start;
   margin-top: 1.4rem;
   padding-top: 1rem;
 }
