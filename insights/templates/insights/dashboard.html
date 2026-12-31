@@ -148,12 +148,7 @@
   <form method="dialog"><button class="outline-button">Đóng</button></form>
 </dialog>
 
-<section class="panel status-summary" aria-labelledby="channel-status-chart-title">
-  <div class="panel-heading"><div><p class="eyebrow">TRẠNG THÁI KÊNH</p><h2 id="channel-status-chart-title">Số kênh theo trạng thái</h2><p class="muted">Toàn bộ {{ status_total }} kênh Việt Nam trong dữ liệu hiện tại; không phụ thuộc bộ lọc danh sách.</p></div></div>
-  {% if status_total %}<div class="status-chart" role="list" aria-label="Số kênh theo trạng thái">{% for row in status_rows %}<div class="status-chart-row" role="listitem"><span>{{ row.label }}</span><span class="status-chart-track"><span class="status-chart-bar status-bar-{{ forloop.counter }}" style="width:{{ row.width|unlocalize }}%"></span></span><strong>{{ row.count }}</strong></div>{% endfor %}</div>{% else %}<p class="muted">Chưa có dữ liệu kênh để thống kê.</p>{% endif %}
-</section>
-
-<section class="two-column lower-dashboard">
+<section class="stats-grid lower-dashboard" aria-label="Thống kê tổng quan">
   <article class="panel">
     <div class="panel-heading"><div><p class="eyebrow">PURCHASE INTENT</p><h2>Tín hiệu từ nhãn, không chỉ cảm xúc</h2><p class="muted">Tổng lượt đánh giá: <strong>{{ assessment_count }}</strong></p></div></div>
     <div class="intent-bars">
@@ -176,6 +171,16 @@
       {{ catalog_breakdown|json_script:"marketplace-breakdown-data" }}
     {% elif catalog_count == 0 %}<p class="muted">Chưa có sản phẩm đang hoạt động.</p>{% endif %}
   </article>
+  <article class="panel status-summary" aria-labelledby="channel-status-chart-title">
+    <p class="eyebrow">TRẠNG THÁI KÊNH</p>
+    <h2 id="channel-status-chart-title">Số kênh theo trạng thái</h2>
+    <p class="muted">{{ status_total }} kênh Việt Nam; không phụ thuộc bộ lọc danh sách.</p>
+    {% if status_total %}
+      <div class="status-vertical-chart"><canvas id="channel-status-chart" role="img" aria-label="Biểu đồ cột số kênh theo trạng thái; số liệu chi tiết ở bên dưới"></canvas></div>
+      <ul class="status-chart-values">{% for row in status_rows %}<li><span>{{ row.label }}</span><strong>{{ row.count }}</strong></li>{% endfor %}</ul>
+      {{ status_rows|json_script:"channel-status-data" }}
+    {% else %}<p class="muted">Chưa có dữ liệu kênh để thống kê.</p>{% endif %}
+  </article>
 </section>
 
 <section class="panel priority-link-panel"><div><p class="eyebrow">ƯU TIÊN XỬ LÝ</p><h2>Bình luận có tín hiệu mua</h2><p>Xem tối đa 12 bình luận có điểm ý định cao nhất trong phạm vi hiện tại.</p></div><a class="outline-button" href="{% url 'priority_comments' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">Xem bình luận →</a></section>
@@ -193,6 +198,15 @@
     if (!window.Chart) { canvas.hidden = true; return; }
     const total = rows.reduce((sum, row) => sum + row.count, 0);
     new Chart(canvas, {type:'pie', data:{labels:rows.map(row => row.label), datasets:[{data:rows.map(row => row.count), backgroundColor:rows.map((_, index) => colors[index % colors.length]), borderWidth:1}]}, options:{animation:false, responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{callbacks:{label: context => `${context.label}: ${context.raw.toLocaleString('vi-VN')} sản phẩm (${(100 * context.raw / total).toLocaleString('vi-VN',{maximumFractionDigits:1})}%)`}}}}});
+  });
+  window.addEventListener('DOMContentLoaded', () => {
+    const data = document.getElementById('channel-status-data');
+    const canvas = document.getElementById('channel-status-chart');
+    if (!data || !canvas || !window.Chart) return;
+    const rows = JSON.parse(data.textContent);
+    const textColor = () => getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#667085';
+    const chart = new Chart(canvas, {type:'bar', data:{labels:rows.map(row => row.label), datasets:[{label:'Số kênh', data:rows.map(row => row.count), backgroundColor:['#509e35','#4d70d7','#d2b930','#cf4328','#8b98ab'], borderRadius:4}]}, options:{animation:false,responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:textColor(),maxRotation:45,minRotation:0},title:{display:true,text:'Trạng thái kênh',color:textColor()}},y:{beginAtZero:true,ticks:{precision:0,color:textColor()},title:{display:true,text:'Số kênh',color:textColor()}}}}});
+    new MutationObserver(() => { for (const axis of Object.values(chart.options.scales)) { axis.ticks.color = textColor(); axis.title.color = textColor(); } chart.update(); }).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   });
   (() => {
     const buttons = [...document.querySelectorAll('[data-status-filter]')];

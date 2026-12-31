@@ -23,6 +23,13 @@
   </script>
 {% endblock %}
 
+{% block content %}
+  {% if request.user.username == 'DemoAccount' %}
+    <div class="messagelist"><div class="warning">Tài khoản demo chỉ có quyền xem. <a href="/demo-read-only/">Thêm</a> · <a href="/demo-read-only/">Sửa</a> · <a href="/demo-read-only/">Xóa</a></div></div>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}
+
 {% block branding %}
   <h1 id="site-name"><a href="{% url 'admin:index' %}"><span class="admin-brand-mark" aria-hidden="true"><svg viewBox="0 0 48 40" focusable="false"><path d="M3 34h6V28H3zm10 0h6V23h-6zm10 0h6V17h-6zm10 0h6V10h-6zm10 0h5V3h-5z"/></svg></span>Social Affiliate Insights</a></h1>
 {% endblock %}

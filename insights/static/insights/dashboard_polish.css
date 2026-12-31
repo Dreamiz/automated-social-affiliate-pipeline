@@ -264,3 +264,15 @@ html[data-theme="dark"] .auth-form input:-webkit-autofill:focus {
   .table-controls .filter-apply-button { width: 100%; }
   .filter-popover { left: 0; right: auto; }
 }
+
+/* Three compact, independently responsive overview panels. */
+.stats-grid { display:grid; grid-template-columns:minmax(220px,.8fr) minmax(270px,1fr) minmax(320px,1.2fr); gap:1rem; align-items:stretch; }
+.stats-grid > .panel { min-width:0; margin-top:0; }
+.stats-grid .intent-bars { max-width:22rem; }
+.stats-grid .catalog-breakdown { justify-content:center; }
+.stats-grid .catalog-legend { flex-basis:100%; }
+.status-vertical-chart { height:230px; position:relative; }
+.status-chart-values { display:flex; flex-wrap:wrap; gap:.35rem .75rem; list-style:none; padding:0; margin:.75rem 0 0; font-size:.78rem; color:var(--muted); }
+.status-chart-values li { display:flex; gap:.3rem; }
+@media (max-width:1050px) { .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .stats-grid .status-summary { grid-column:1 / -1; } }
+@media (max-width:620px) { .stats-grid { grid-template-columns:minmax(0,1fr); } .stats-grid .status-summary { grid-column:auto; } }
