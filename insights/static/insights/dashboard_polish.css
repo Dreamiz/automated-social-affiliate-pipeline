@@ -310,3 +310,13 @@ html[data-theme="dark"] .sidebar-nav a:hover,html[data-theme="dark"] .sidebar-na
 .intent-chart-note { font-size:.8rem; }
 .chart-text-summary { font-size:.84rem; color:var(--muted); margin:.5rem 0; }
 .chart-dot-neu { background:#dfb735; }
+
+/* Give each existing coverage metric a compact, comparable column. */
+.scope-heading h2 { margin-bottom:1.1rem; }
+.scope-breakdown { grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; border-top:1px solid var(--line); padding-top:1.1rem; }
+.scope-breakdown .scope-metric { padding:0 1.25rem; border-left:1px solid var(--line); }
+.scope-breakdown .scope-metric:first-child { padding-left:0; border-left:0; }
+.scope-breakdown .scope-metric strong { font-size:clamp(1.65rem,2.5vw,2.3rem); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.scope-breakdown .scope-metric b { font-size:.85rem; line-height:1.4; }
+@media (max-width:900px) { .scope-breakdown { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:1.25rem; } .scope-breakdown .scope-metric:nth-child(3) { padding-left:0; border-left:0; } }
+@media (max-width:400px) { .scope-breakdown .scope-metric { padding-right:.5rem; padding-left:.75rem; } .scope-breakdown .scope-metric strong { font-size:1.55rem; } }

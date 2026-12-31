@@ -19,16 +19,23 @@
     <h2>{{ scope.channel_count }} kênh {{ scope.country }} trong phạm vi lọc</h2>
   </div>
   <div class="scope-breakdown">
+    <article class="scope-metric">
+      <span>Tổng nội dung</span><strong>{{ scope.content_count }}</strong>
+      <b>Video và Shorts đã thu thập</b>
+    </article>
     <article class="scope-metric video-scope">
       <span>Video</span><strong>{{ scope.video_count }}</strong>
-      <b>{{ scope.video_comment_count }} bình luận</b>
+      <b>{% if scope.content_count %}{{ scope.video_share }}% nội dung · {% endif %}{{ scope.video_comment_count }} bình luận</b>
     </article>
     <article class="scope-metric short-scope">
       <span>Shorts</span><strong>{{ scope.short_count }}</strong>
-      <b>{{ scope.short_comment_count }} bình luận</b>
+      <b>{% if scope.content_count %}{{ scope.short_share }}% nội dung · {% endif %}{{ scope.short_comment_count }} bình luận</b>
+    </article>
+    <article class="scope-metric">
+      <span>Tổng bình luận</span><strong>{{ scope.video_comment_count|add:scope.short_comment_count }}</strong>
+      <b>Trên Video và Shorts trong phạm vi lọc</b>
     </article>
   </div>
-  <div class="scope-total"><span>Tổng nội dung trong phạm vi</span><strong>{{ scope.content_count }}</strong></div>
 </section>
 
 <section class="panel table-panel channel-panel">
