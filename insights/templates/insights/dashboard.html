@@ -188,7 +188,14 @@
     <p class="muted">{{ status_total }} kênh Việt Nam; không phụ thuộc bộ lọc danh sách.</p>
     {% if status_total %}
       <div class="status-vertical-chart"><canvas id="channel-status-chart" role="img" aria-label="Biểu đồ cột số kênh theo trạng thái; số liệu chi tiết ở bên dưới"></canvas></div>
-      <ul class="status-chart-values">{% for row in status_rows %}<li><span>{{ row.label }}</span><strong>{{ row.count }}</strong></li>{% endfor %}</ul>
+      <div class="status-breakdown-heading">Cách hiểu trạng thái</div>
+      <ul class="status-chart-values" aria-label="Số kênh và ý nghĩa từng trạng thái">
+        {% for row in status_rows %}<li>
+          <span class="status-key"><i class="status-dot status-dot-{{ forloop.counter }}" aria-hidden="true"></i><span><b>{{ row.label }}</b><small>{% if forloop.counter == 1 %}Lượt xem cao · đăng ký cao{% elif forloop.counter == 2 %}Lượt xem cao · đăng ký thấp{% elif forloop.counter == 3 %}Lượt xem thấp · đăng ký cao{% elif forloop.counter == 4 %}Lượt xem thấp · đăng ký thấp{% else %}Thiếu dữ liệu hoặc nhóm chưa đủ mẫu{% endif %}</small></span></span>
+          <strong>{{ row.count }}</strong>
+        </li>{% endfor %}
+      </ul>
+      <p class="status-chart-note">Mức cao/thấp được so sánh với kênh cùng thể loại, không phản ánh tốc độ tăng trưởng.</p>
       {{ status_rows|json_script:"channel-status-data" }}
     {% else %}<p class="muted">Chưa có dữ liệu kênh để thống kê.</p>{% endif %}
   </article>

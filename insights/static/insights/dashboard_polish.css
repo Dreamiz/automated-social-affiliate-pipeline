@@ -320,3 +320,18 @@ html[data-theme="dark"] .sidebar-nav a:hover,html[data-theme="dark"] .sidebar-na
 .scope-breakdown .scope-metric b { font-size:.85rem; line-height:1.4; }
 @media (max-width:900px) { .scope-breakdown { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:1.25rem; } .scope-breakdown .scope-metric:nth-child(3) { padding-left:0; border-left:0; } }
 @media (max-width:400px) { .scope-breakdown .scope-metric { padding-right:.5rem; padding-left:.75rem; } .scope-breakdown .scope-metric strong { font-size:1.55rem; } }
+
+/* Align overview headings and explain the channel chart beside its values. */
+.stats-grid .catalog-summary { justify-content:flex-start; }
+.status-breakdown-heading { border-top:1px solid var(--line); margin-top:1rem; padding-top:1rem; font-size:.85rem; font-weight:750; }
+.status-chart-values { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem 1rem; margin:.85rem 0 0; font-size:.85rem; }
+.status-chart-values li { min-width:0; display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem; }
+.status-chart-values li:last-child { grid-column:1 / -1; }
+.status-chart-values li > strong { color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.status-key { display:flex; align-items:baseline; gap:.5rem; min-width:0; }
+.status-key b { color:var(--ink); }
+.status-key small { display:block; color:var(--muted); font-size:.76rem; line-height:1.4; margin-top:.15rem; }
+.status-dot { display:inline-block; width:.6rem; height:.6rem; border-radius:50%; flex:0 0 .6rem; }
+.status-dot-1 { background:#509e35; } .status-dot-2 { background:#4d70d7; } .status-dot-3 { background:#d2b930; } .status-dot-4 { background:#cf4328; } .status-dot-5 { background:#8b98ab; }
+.status-chart-note { color:var(--muted); font-size:.78rem; line-height:1.45; margin:1rem 0 0; }
+@media (max-width:360px) { .status-chart-values { grid-template-columns:minmax(0,1fr); } .status-chart-values li:last-child { grid-column:auto; } }
