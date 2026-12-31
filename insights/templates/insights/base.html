@@ -77,11 +77,8 @@
           toggle.setAttribute('aria-expanded', String(open));
           toggle.setAttribute('aria-label', open ? 'Ẩn menu điều hướng' : 'Mở menu điều hướng');
           toggle.title = open ? 'Ẩn menu điều hướng' : 'Mở menu điều hướng';
-          try { sessionStorage.setItem('sidebar-open', open ? '1' : '0'); } catch (_) {}
         };
-        let open = window.innerWidth > 900;
-        try { const saved = sessionStorage.getItem('sidebar-open'); if (saved !== null) open = saved === '1'; } catch (_) {}
-        setOpen(open);
+        setOpen(false);
         toggle.addEventListener('click', () => setOpen(sidebar.hidden));
         document.addEventListener('keydown', event => { if (event.key === 'Escape' && !sidebar.hidden) { setOpen(false); toggle.focus(); } });
       }
