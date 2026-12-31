@@ -1,4 +1,5 @@
 {% extends 'insights/base.html' %}
+{% load price_format %}
 {% block title %}Affiliate catalog | Social Affiliate Insights{% endblock %}
 {% block content %}
 <section class="hero compact catalog-hero"><div><p class="eyebrow">CONTENT-BASED RECOMMENDATION</p><h1>Affiliate catalog</h1><p>Khám phá sản phẩm theo sàn, nhóm hàng và mức giá. Link mua hàng dùng custom affiliate link đã đồng bộ từ AccessTrade.</p></div></section>
@@ -16,7 +17,7 @@
   {% if product.image_url %}<div class="product-image"><img src="{{ product.image_url }}" alt="{{ product.name }}" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.product-image').remove()"></div>{% endif %}
   <div class="product-card-meta"><span class="eyebrow">{{ product.category_label }}</span><span class="marketplace-badge marketplace-{{ product.marketplace_key }}">{{ product.marketplace_label }}</span></div>
   <h2 class="product-title"><a class="product-title-link" href="{% url 'product_detail' product.id %}">{{ product.name }}</a></h2>{% if product.brand %}<p class="product-brand">{{ product.brand }}</p>{% endif %}
-  {% if product.display_price %}<p class="product-price">{{ product.display_price|floatformat:"-0" }} {{ product.currency }}{% if product.price and product.discount_price and product.discount_price < product.price %}<small>Giá niêm yết {{ product.price|floatformat:"-0" }} {{ product.currency }}</small>{% endif %}</p>{% endif %}
+  {% if product.display_price %}<p class="product-price">{{ product.display_price|price_vn }} {{ product.currency }}{% if product.price and product.discount_price and product.discount_price < product.price %}<small>Giá niêm yết {{ product.price|price_vn }} {{ product.currency }}</small>{% endif %}</p>{% endif %}
   <p class="product-description">{{ product.description|default:'Chưa có mô tả.'|truncatechars:240 }}</p><small class="catalog-provenance">Nguồn: {{ product.catalog_source }}</small>
   <div class="product-card-actions"><a class="outline-button" href="{% url 'product_detail' product.id %}">Xem thêm</a>{% if product.marketplace_url %}<a class="affiliate-link" href="{{ product.marketplace_url }}" rel="noopener" target="_blank">Mở trên {{ product.marketplace_label }}</a>{% else %}<span class="muted">Chưa có link sản phẩm</span>{% endif %}</div>
 </article>{% empty %}<p class="empty-state">Không tìm thấy sản phẩm phù hợp với bộ lọc hiện tại.</p>{% endfor %}

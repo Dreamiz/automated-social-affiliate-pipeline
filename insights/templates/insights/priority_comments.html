@@ -1,7 +1,7 @@
 {% extends 'insights/base.html' %}
 {% block title %}Bình luận có tín hiệu mua | Social Affiliate Insights{% endblock %}
 {% block content %}
-<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="{% url 'dashboard' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">← Về dashboard</a></nav>
+<nav class="breadcrumbs" aria-label="Breadcrumb"><a class="back-to-dashboard" href="{% url 'dashboard' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">← Về dashboard</a></nav>
 {% if high_intent %}
 <section class="panel table-panel compact-table-panel">
   <div class="panel-heading"><div><p class="eyebrow">ƯU TIÊN XỬ LÝ</p><h1>{% if search_query %}Bình luận theo kênh khớp tìm kiếm{% else %}Bình luận có tín hiệu mua{% endif %}</h1><p class="muted">Tối đa 12 bình luận, sắp xếp theo điểm ý định mua.</p></div><span>{{ high_intent|length }} dòng</span></div>

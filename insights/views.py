@@ -483,7 +483,7 @@ def product_suggestions(request):
             "name": product.name,
             "category": product.category_label,
             "marketplace": product.marketplace_label,
-            "price": f"{product.display_price:,.0f} {product.currency}" if product.display_price is not None else "Chưa có giá",
+            "price": f"{product.display_price:,.0f}".replace(",", ".") + f" {product.currency}" if product.display_price is not None else "Chưa có giá",
             "thumbnail_url": product.image_url,
             "url": reverse("product_detail", args=[product.id]),
         })
