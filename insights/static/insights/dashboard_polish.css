@@ -161,7 +161,7 @@ html[data-theme="dark"] .comment-expand, html[data-theme="dark"] .comment-origin
   padding-top: 1rem;
 }
 
-.scope-total strong { font-size: 1.65rem; letter-spacing: -.04em; line-height: 1; }
+.scope-total > span, .scope-total strong { color: inherit; font-size: 1.65rem; font-weight: 700; letter-spacing: -.04em; line-height: 1.2; }
 
 .external-youtube-link { color: #1c3651; }
 .external-youtube-link:hover { color: var(--youtube); text-decoration: underline; }
