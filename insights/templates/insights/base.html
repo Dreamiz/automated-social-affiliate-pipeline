@@ -67,6 +67,10 @@
       const toggle = document.querySelector('.sidebar-toggle');
       const sidebar = document.getElementById('site-sidebar');
       if (toggle && sidebar) {
+        const updateSidebarTop = () => document.documentElement.style.setProperty('--sidebar-top', `${Math.max(0, document.querySelector('.site-header').getBoundingClientRect().bottom)}px`);
+        updateSidebarTop();
+        window.addEventListener('resize', updateSidebarTop);
+        window.addEventListener('scroll', updateSidebarTop, {passive:true});
         const setOpen = (open) => {
           sidebar.hidden = !open;
           document.body.classList.toggle('sidebar-open', open);

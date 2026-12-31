@@ -284,7 +284,7 @@ html[data-theme="dark"] .sentiment-label-neu { color:#f0d66d; }
 .header-tools { display:flex; align-items:center; gap:.75rem; }
 .sidebar-toggle { display:grid; place-items:center; width:40px; height:40px; border:1px solid var(--line); border-radius:9px; background:var(--surface); color:var(--ink); font-size:1.2rem; cursor:pointer; }
 .sidebar-toggle:focus-visible,.sidebar-nav a:focus-visible,.back-to-dashboard:focus-visible { outline:3px solid #4d70d7; outline-offset:3px; }
-.site-sidebar { position:fixed; z-index:19; top:70px; left:0; bottom:0; width:240px; padding:1.4rem 1rem; background:var(--surface); border-right:1px solid var(--line); overflow-y:auto; display:flex; flex-direction:column; gap:1rem; }
+.site-sidebar { position:fixed; z-index:19; top:var(--sidebar-top,70px); left:0; bottom:0; width:240px; padding:1.4rem 1rem; background:var(--surface); border-right:1px solid var(--line); overflow-y:auto; display:flex; flex-direction:column; gap:1rem; }
 .site-sidebar[hidden] { display:none; }
 .sidebar-heading { padding:0 .75rem; color:var(--muted); font-size:.7rem; letter-spacing:.09em; font-weight:800; }
 .sidebar-nav { display:grid; gap:.3rem; }
@@ -295,5 +295,5 @@ html[data-theme="dark"] .sentiment-label-neu { color:#f0d66d; }
 body.sidebar-open main.page-shell, body.sidebar-open > footer { margin-left:240px; }
 .back-to-dashboard { display:inline-flex; align-items:center; gap:.4rem; padding:.55rem .85rem; border:1px solid var(--line); border-radius:9px; background:var(--surface); color:var(--ink); font-weight:700; text-decoration:none; }
 .back-to-dashboard:hover { border-color:var(--youtube); color:var(--youtube); }
-@media (max-width:900px) { body.sidebar-open main.page-shell,body.sidebar-open > footer { margin-left:auto; } .site-sidebar { box-shadow:12px 0 35px rgba(0,0,0,.2); top:70px; max-width:85vw; } }
+@media (max-width:900px) { body.sidebar-open main.page-shell,body.sidebar-open > footer { margin-left:auto; } .site-sidebar { box-shadow:12px 0 35px rgba(0,0,0,.2); top:var(--sidebar-top,70px); max-width:85vw; } }
 html[data-theme="dark"] .sidebar-nav a:hover,html[data-theme="dark"] .sidebar-nav a[aria-current="page"] { color:#ff9c8d; }
