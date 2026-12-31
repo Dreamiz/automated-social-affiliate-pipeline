@@ -161,7 +161,9 @@ html[data-theme="dark"] .comment-expand, html[data-theme="dark"] .comment-origin
   padding-top: 1rem;
 }
 
-.scope-total > span, .scope-total strong { color: inherit; font-size: 1.65rem; font-weight: 700; letter-spacing: -.04em; line-height: 1.2; }
+.scope-total > span, .scope-total strong { font-size: .95rem; font-weight: 750; letter-spacing: .02em; line-height: 1.4; }
+.scope-total > span { color: var(--muted); }
+.scope-total strong { color: var(--ink); font-variant-numeric: tabular-nums; }
 
 .external-youtube-link { color: #1c3651; }
 .external-youtube-link:hover { color: var(--youtube); text-decoration: underline; }
