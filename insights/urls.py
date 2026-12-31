@@ -5,6 +5,7 @@ from . import views
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
+    path("priority-comments/", views.priority_comments, name="priority_comments"),
     path("channels/<str:channel_id>/", views.channel_detail, name="channel_detail"),
     path(
         "channels/<str:channel_id>/<str:source_type>/",

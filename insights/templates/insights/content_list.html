@@ -1,4 +1,5 @@
 {% extends 'insights/base.html' %}
+{% load l10n %}
 {% block title %}{{ content_page.source_name }} · {{ channel.name }} | Social Affiliate Insights{% endblock %}
 {% block content %}
 <nav class="breadcrumbs" aria-label="Breadcrumb">
@@ -73,12 +74,12 @@
           <td>{{ item.comment_count }}</td>
           <td>{% if item.published_at %}{{ item.published_at|date:"d/m/Y" }}{% else %}<span class="muted">—</span>{% endif %}</td>
           <td class="sentiment-distribution-cell">
-            {% if item.sentiment_total %}
-              <div class="sentiment-distribution" role="img" aria-label="Tích cực {{ item.pos_percent }} phần trăm, trung lập {{ item.neu_percent }} phần trăm, tiêu cực {{ item.neg_percent }} phần trăm">
-                <span class="sentiment-segment sentiment-segment-pos" style="width:{{ item.pos_percent }}%" title="Tích cực: {{ item.pos_percent }}%"></span><span class="sentiment-segment sentiment-segment-neu" style="width:{{ item.neu_percent }}%" title="Trung lập: {{ item.neu_percent }}%"></span><span class="sentiment-segment sentiment-segment-neg" style="width:{{ item.neg_percent }}%" title="Tiêu cực: {{ item.neg_percent }}%"></span>
+            {% if item.comment_count %}
+              <div class="sentiment-distribution" role="img" aria-label="Tích cực {{ item.pos_percent }} phần trăm, trung lập {{ item.neu_percent }} phần trăm, tiêu cực {{ item.neg_percent }} phần trăm, chưa có nhãn {{ item.pending_percent }} phần trăm">
+                <span class="sentiment-segment sentiment-segment-pos" style="width:{{ item.pos_percent|unlocalize }}%" title="Tích cực: {{ item.pos_count }} ({{ item.pos_percent }}%)"></span><span class="sentiment-segment sentiment-segment-neu" style="width:{{ item.neu_percent|unlocalize }}%" title="Trung lập: {{ item.neu_count }} ({{ item.neu_percent }}%)"></span><span class="sentiment-segment sentiment-segment-neg" style="width:{{ item.neg_percent|unlocalize }}%" title="Tiêu cực: {{ item.neg_count }} ({{ item.neg_percent }}%)"></span><span class="sentiment-segment sentiment-segment-pending" style="width:{{ item.pending_percent|unlocalize }}%" title="Chưa có nhãn trong lượt này: {{ item.pending_count }} ({{ item.pending_percent }}%)"></span>
               </div>
-              <div class="sentiment-distribution-labels"><span class="sentiment-label-pos">POS {{ item.pos_percent }}%</span><span class="sentiment-label-neu">NEU {{ item.neu_percent }}%</span><span class="sentiment-label-neg">NEG {{ item.neg_percent }}%</span></div>
-            {% else %}<span class="muted">Chưa có dữ liệu</span>{% endif %}
+              <div class="sentiment-distribution-labels"><span class="sentiment-label-pos">POS {{ item.pos_percent }}%</span><span class="sentiment-label-neu">NEU {{ item.neu_percent }}%</span><span class="sentiment-label-neg">NEG {{ item.neg_percent }}%</span><span class="sentiment-label-pending">Chưa có nhãn {{ item.pending_percent }}%</span></div>
+            {% else %}<span class="muted">Chưa có bình luận</span>{% endif %}
           </td>
         </tr>
       {% endfor %}

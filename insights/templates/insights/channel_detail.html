@@ -14,7 +14,7 @@
     <span class="channel-thumbnail channel-hero-thumbnail{% if not channel.thumbnail_url %} channel-thumbnail-missing{% endif %}" aria-hidden="true">
       {% if channel.thumbnail_url %}<img src="{{ channel.thumbnail_url }}" alt="" loading="eager" width="96" height="96" referrerpolicy="no-referrer" onerror="this.hidden=true;this.parentElement.classList.add('channel-thumbnail-missing')">{% endif %}
     </span>
-    <span class="sentiment-pill large sentiment-{{ channel.final_label|lower }}">{{ channel.label_display }}</span>
+    <span class="channel-status-badge status-{{ channel.channel_status_css }}">Trạng thái kênh: {{ channel.channel_status }}</span>
   </div>
 </section>
 

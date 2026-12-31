@@ -639,13 +639,16 @@ def fetch_content_page(
             ),
             sentiment_counts AS (
                 SELECT
-                    video_id,
-                    COUNT(*) FILTER (WHERE final_sentiment = 'POS') AS pos_count,
-                    COUNT(*) FILTER (WHERE final_sentiment = 'NEU') AS neu_count,
-                    COUNT(*) FILTER (WHERE final_sentiment = 'NEG') AS neg_count
-                FROM sentiment_comment_results
-                WHERE run_id = %s AND channel_id = %s
-                GROUP BY video_id
+                    result.video_id,
+                    COUNT(*) FILTER (WHERE result.final_sentiment = 'POS') AS pos_count,
+                    COUNT(*) FILTER (WHERE result.final_sentiment = 'NEU') AS neu_count,
+                    COUNT(*) FILTER (WHERE result.final_sentiment = 'NEG') AS neg_count
+                FROM sentiment_comment_results result
+                JOIN youtube_comments comment ON comment.comment_id = result.comment_id
+                  AND comment.video_id = result.video_id AND comment.channel_id = result.channel_id
+                  AND comment.source_type = %s
+                WHERE result.run_id = %s AND result.channel_id = %s
+                GROUP BY result.video_id
             )
             SELECT
                 item.video_id,
@@ -675,6 +678,7 @@ def fetch_content_page(
                 source_type,
                 selected_run,
                 channel_id,
+                source_type,
                 selected_run,
                 channel_id,
                 channel_id,
@@ -698,9 +702,11 @@ def fetch_content_page(
     for item in rows:
         sentiment_total = item["pos_count"] + item["neu_count"] + item["neg_count"]
         item["sentiment_total"] = sentiment_total
-        for label in ("pos", "neu", "neg"):
+        item["pending_count"] = max(0, item["comment_count"] - sentiment_total)
+        denominator = item["comment_count"]
+        for label in ("pos", "neu", "neg", "pending"):
             count = item[f"{label}_count"]
-            item[f"{label}_percent"] = round((count / sentiment_total) * 100, 1) if sentiment_total else 0
+            item[f"{label}_percent"] = round((count / denominator) * 100, 1) if denominator else 0
         item["label_display"] = {"POS": "Tích cực", "NEG": "Tiêu cực", "NEU": "Trung lập/thông tin"}.get(
             item["final_label"], "Đang phân tích"
         )

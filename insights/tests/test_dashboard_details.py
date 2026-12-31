@@ -8,8 +8,8 @@ from django.urls import reverse
 
 from insights.access import DASHBOARD_VIEWER_GROUP, ensure_dashboard_roles
 from insights.models import AffiliateProduct, PurchaseIntentAssessment
-from insights.views import _active_catalog_breakdown
-from insights.services.pipeline_repository import fetch_comment_contexts
+from insights.views import _active_catalog_breakdown, _channel_status_summary
+from insights.services.pipeline_repository import fetch_comment_contexts, fetch_content_page
 
 
 class DashboardDetailTests(TestCase):
@@ -30,6 +30,21 @@ class DashboardDetailTests(TestCase):
 
     def test_empty_catalog_does_not_divide_by_zero(self):
         self.assertEqual(_active_catalog_breakdown(), (0, []))
+
+    def test_status_summary_counts_unclassified_without_losing_channels(self):
+        rows = [{'channel_id': 'a'}, {'channel_id': 'b'}, {'channel_id': 'c'}]
+        result = _channel_status_summary(rows, {'a': 'Viral', 'b': 'Viral'})
+        self.assertEqual({r['label']: r['count'] for r in result}, {'Viral': 2, 'Trend': 0, 'Developing': 0, 'NotViral': 0, 'Chưa phân loại': 1})
+
+    @patch('insights.services.pipeline_repository._query_rows')
+    @patch('insights.services.pipeline_repository._query_one', return_value={'total': 1})
+    def test_content_percentages_include_unlabelled_comments(self, _one, query):
+        query.return_value = [{'video_id': 'v1', 'duration': 0, 'view_count': 1, 'like_count': 0, 'comment_count': 6, 'pos_count': 2, 'neu_count': 1, 'neg_count': 1, 'final_label': 'POS'}]
+        row = fetch_content_page(channel_id='c', source_type='video', run_id='r')['items'][0]
+        self.assertEqual(row['pending_count'], 2)
+        self.assertEqual(row['pos_percent'], 33.3)
+        self.assertEqual(row['pending_percent'], 33.3)
+        self.assertIn('comment.source_type = %s', query.call_args.args[0])
 
     def test_origin_lookup_joins_comment_to_its_short_and_channel(self):
         created = []
@@ -60,7 +75,7 @@ class DashboardDetailTests(TestCase):
     def test_long_comment_shows_origin_and_escaped_expandable_text(self, _channels, origins):
         comment = PurchaseIntentAssessment.objects.create(run_id="run", comment_id="c1", video_id="v1", channel_id="channel1", content_title="Video kiểm thử", comment_text="Nội dung " * 30 + "<script>alert(1)</script>", intent_label="READY_TO_BUY", intent_score=90, confidence=0.9)
         origins.return_value = {"c1": {"source_type": "short", "channel_name": "Kênh kiểm thử"}}
-        response = self.client.get(reverse("dashboard"), {"run_id": "run"})
+        response = self.client.get(reverse("priority_comments"), {"run_id": "run"})
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
         self.assertIn("Kênh kiểm thử", body)

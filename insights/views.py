@@ -112,6 +112,25 @@ def _active_catalog_breakdown() -> tuple[int | None, list[dict[str, Any]]]:
     return total, rows
 
 
+def _channel_status_summary(rows, statuses):
+    """Count all VN channels used by the classifier, including unclassified channels."""
+    counts = Counter(statuses.get(str(row['channel_id']), 'Chưa phân loại') for row in rows)
+    maximum = max(counts.values(), default=0)
+    return [{"label": label, "count": counts[label], "width": round(100 * counts[label] / maximum, 1) if maximum else 0}
+            for label in ("Viral", "Trend", "Developing", "NotViral", "Chưa phân loại")]
+
+
+def _enrich_assessment_origins(assessments):
+    origins = fetch_comment_contexts([item.comment_id for item in assessments])
+    for item in assessments:
+        origin = origins.get(item.comment_id, {})
+        item.source_type_display = {"video": "Video", "short": "Short"}.get(
+            str(origin.get("source_type") or "").lower(), "Chưa xác định loại nội dung"
+        )
+        item.source_channel_name = origin.get("channel_name") or item.channel_id or "Chưa xác định kênh"
+        item.source_content_title = item.content_title or origin.get("content_title") or "Chưa xác định tiêu đề"
+
+
 def _requested_page(request) -> int:
     try:
         return max(1, int(request.GET.get("page", "1")))
@@ -380,7 +399,8 @@ def dashboard(request):
         page_size=CONTENT_PAGE_SIZE,
     )
     _enrich_channel_intent_metrics(channel_page["items"], run_id)
-    status_by_channel = classify_channels(fetch_channel_status_inputs(DEFAULT_COUNTRY))
+    status_inputs = fetch_channel_status_inputs(DEFAULT_COUNTRY)
+    status_by_channel = classify_channels(status_inputs)
     for item in channel_page["items"]:
         status = status_by_channel.get(str(item["channel_id"]))
         item["channel_status"] = status or ""
@@ -390,14 +410,6 @@ def dashboard(request):
         run_id,
         matching_channel_ids,
     )
-    origins = fetch_comment_contexts([item.comment_id for item in high_intent])
-    for item in high_intent:
-        origin = origins.get(item.comment_id, {})
-        item.source_type_display = {"video": "Video", "short": "Short"}.get(
-            str(origin.get("source_type") or "").lower(), "Chưa xác định loại nội dung"
-        )
-        item.source_channel_name = origin.get("channel_name") or item.channel_id or "Chưa xác định kênh"
-        item.source_content_title = item.content_title or origin.get("content_title") or "Chưa xác định tiêu đề"
     catalog_count, catalog_breakdown = _active_catalog_breakdown()
 
     total_pages = max(1, ceil(channel_page["total"] / channel_page["page_size"]))
@@ -409,6 +421,8 @@ def dashboard(request):
         "total_pages": total_pages,
         "intent_metrics": intent_metrics,
         "high_intent": high_intent,
+        "status_rows": _channel_status_summary(status_inputs, status_by_channel),
+        "status_total": len(status_inputs),
         "catalog_count": catalog_count,
         "catalog_breakdown": catalog_breakdown,
         "assessment_count": assessment_count,
@@ -416,6 +430,16 @@ def dashboard(request):
         "channel_filters": channel_filters,
         "channel_filter_query": channel_filter_query,
     })
+
+
+@dashboard_access_required
+def priority_comments(request):
+    run_id = _selected_run(request)
+    search_query = _requested_search(request)
+    channel_ids = fetch_matching_channel_ids(DEFAULT_COUNTRY, search=search_query, filters=_requested_channel_filters(request))
+    _, high_intent, _ = _assessment_dashboard_data(run_id, channel_ids)
+    _enrich_assessment_origins(high_intent)
+    return render(request, "insights/priority_comments.html", {"high_intent": high_intent, "search_query": search_query})
 
 
 @dashboard_access_required
@@ -474,6 +498,9 @@ def channel_detail(request, channel_id: str):
     channel = fetch_channel(channel_id, run_id)
     if channel is None:
         raise Http404("Không tìm thấy kênh trong corpus đang hiển thị.")
+    status = classify_channels(fetch_channel_status_inputs(DEFAULT_COUNTRY)).get(str(channel_id))
+    channel["channel_status"] = status or "Chưa phân loại"
+    channel["channel_status_css"] = status.lower() if status else "unclassified"
     _enrich_channel_intent_metrics([channel], run_id)
     recommendations = _recommendations_for_context(
         run_id=run_id,
