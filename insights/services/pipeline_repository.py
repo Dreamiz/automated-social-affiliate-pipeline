@@ -923,6 +923,29 @@ def fetch_channel_titles(channel_id: str, limit: int = 30) -> list[dict[str, Any
     return rows
 
 
+def fetch_comment_contexts(comment_ids: list[str]) -> dict[str, dict[str, Any]]:
+    """Resolve persisted comment origin in one query; never infer missing source types."""
+    ids = list(dict.fromkeys(str(value) for value in comment_ids if value))
+    if not ids:
+        return {}
+    placeholders = ", ".join(["%s"] * len(ids))
+    try:
+        from django.db import transaction
+        with transaction.atomic():
+            rows = _query_rows(
+                f"""SELECT c.comment_id, c.source_type, COALESCE(ch.name, '') AS channel_name,
+                    COALESCE(v.title, s.title, '') AS content_title
+                    FROM youtube_comments c
+                    LEFT JOIN youtube_channels ch ON ch.channel_id = c.channel_id
+                    LEFT JOIN videos v ON c.source_type = 'video' AND v.video_id = c.video_id
+                    LEFT JOIN youtube_shorts s ON c.source_type = 'short' AND s.video_id = c.video_id
+                    WHERE c.comment_id IN ({placeholders})""", ids,
+            )
+    except DatabaseError:
+        return {}
+    return {str(row["comment_id"]): row for row in rows}
+
+
 def fetch_sentiment_rows(run_id: str, limit: int | None = None) -> list[SourceSentimentRow]:
     """Fetch a stable snapshot of one NLP run for downstream intent scoring."""
     query = """

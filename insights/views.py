@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from math import ceil
+from collections import Counter
 from typing import Any
 from urllib.parse import urlencode
 
@@ -27,6 +28,7 @@ from .services.pipeline_repository import (
     fetch_channel_titles,
     fetch_content_activity,
     fetch_content_comments,
+    fetch_comment_contexts,
     fetch_content_detail,
     fetch_content_page,
     fetch_content_sentiment,
@@ -92,6 +94,22 @@ def _active_catalog_count() -> int:
         return AffiliateProduct.objects.filter(is_active=True).count()
     except DatabaseError:
         return 0
+
+
+def _active_catalog_breakdown() -> tuple[int | None, list[dict[str, Any]]]:
+    """Group exactly the active products using the catalog's marketplace classifier."""
+    try:
+        products = AffiliateProduct.objects.filter(is_active=True).only(
+            "merchant", "product_url", "affiliate_url", "source_payload"
+        ).iterator(chunk_size=1000)
+        counts = Counter(product.marketplace_label for product in products)
+    except DatabaseError:
+        return None, []
+    total = sum(counts.values())
+    rows = [{"label": label if label != "Khác" else "Khác / chưa xác định",
+             "count": count, "percent": round(count * 100 / total, 1)}
+            for label, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
+    return total, rows
 
 
 def _requested_page(request) -> int:
@@ -372,6 +390,15 @@ def dashboard(request):
         run_id,
         matching_channel_ids,
     )
+    origins = fetch_comment_contexts([item.comment_id for item in high_intent])
+    for item in high_intent:
+        origin = origins.get(item.comment_id, {})
+        item.source_type_display = {"video": "Video", "short": "Short"}.get(
+            str(origin.get("source_type") or "").lower(), "Chưa xác định loại nội dung"
+        )
+        item.source_channel_name = origin.get("channel_name") or item.channel_id or "Chưa xác định kênh"
+        item.source_content_title = item.content_title or origin.get("content_title") or "Chưa xác định tiêu đề"
+    catalog_count, catalog_breakdown = _active_catalog_breakdown()
 
     total_pages = max(1, ceil(channel_page["total"] / channel_page["page_size"]))
     return render(request, "insights/dashboard.html", {
@@ -382,7 +409,8 @@ def dashboard(request):
         "total_pages": total_pages,
         "intent_metrics": intent_metrics,
         "high_intent": high_intent,
-        "catalog_count": _active_catalog_count(),
+        "catalog_count": catalog_count,
+        "catalog_breakdown": catalog_breakdown,
         "assessment_count": assessment_count,
         "search_query": search_query,
         "channel_filters": channel_filters,

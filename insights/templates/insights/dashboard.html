@@ -1,5 +1,6 @@
 {% extends 'insights/base.html' %}
 {% block title %}Kênh & phân tích | Social Affiliate Insights{% endblock %}
+{% block extra_head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>{% endblock %}
 {% block content %}
 <section class="hero dashboard-hero">
   <div>
@@ -20,12 +21,10 @@
     <article class="scope-metric video-scope">
       <span>Video</span><strong>{{ scope.video_count }}</strong>
       <b>{{ scope.video_comment_count }} bình luận</b>
-      <i style="--share: {{ scope.video_share }}%"></i>
     </article>
     <article class="scope-metric short-scope">
       <span>Shorts</span><strong>{{ scope.short_count }}</strong>
       <b>{{ scope.short_comment_count }} bình luận</b>
-      <i style="--share: {{ scope.short_share }}%"></i>
     </article>
   </div>
   <div class="scope-total"><span>Tổng nội dung trong phạm vi</span><strong>{{ scope.content_count }}</strong></div>
@@ -152,15 +151,24 @@
   <article class="panel">
     <div class="panel-heading"><div><p class="eyebrow">PURCHASE INTENT</p><h2>Tín hiệu từ nhãn, không chỉ cảm xúc</h2></div><strong>{{ assessment_count }}</strong></div>
     <div class="intent-bars">
-      <div><span>Sẵn sàng mua</span><b class="bar ready" style="--bar: {{ intent_metrics.ready_to_buy }}"></b><strong>{{ intent_metrics.ready_to_buy }}</strong></div>
-      <div><span>Đang cân nhắc</span><b class="bar considering" style="--bar: {{ intent_metrics.considering }}"></b><strong>{{ intent_metrics.considering }}</strong></div>
-      <div><span>Đang tìm hiểu</span><b class="bar researching" style="--bar: {{ intent_metrics.researching }}"></b><strong>{{ intent_metrics.researching }}</strong></div>
-      <div><span>Chưa có ý định</span><b class="bar no-intent" style="--bar: {{ intent_metrics.no_intent }}"></b><strong>{{ intent_metrics.no_intent }}</strong></div>
+      <div><span>Sẵn sàng mua</span><strong>{{ intent_metrics.ready_to_buy }}</strong></div>
+      <div><span>Đang cân nhắc</span><strong>{{ intent_metrics.considering }}</strong></div>
+      <div><span>Đang tìm hiểu</span><strong>{{ intent_metrics.researching }}</strong></div>
+      <div><span>Chưa có ý định</span><strong>{{ intent_metrics.no_intent }}</strong></div>
     </div>
   </article>
   <article class="panel catalog-summary">
     <p class="eyebrow">AFFILIATE CATALOG</p>
-    <strong>{{ catalog_count }} sản phẩm active</strong>
+    {% if catalog_count is not None %}<strong>{{ catalog_count }} sản phẩm đang hoạt động</strong>{% else %}<strong>Không tải được danh mục</strong>{% endif %}
+    {% if catalog_breakdown %}
+      <div class="catalog-breakdown">
+        <div class="catalog-chart"><canvas id="marketplace-chart" role="img" aria-label="Biểu đồ tỷ lệ sản phẩm theo sàn; số liệu chi tiết nằm ở chú thích bên cạnh"></canvas></div>
+        <ul class="catalog-legend" aria-label="Số sản phẩm theo sàn">
+          {% for entry in catalog_breakdown %}<li><span class="catalog-legend-dot" data-legend-index="{{ forloop.counter0 }}" aria-hidden="true"></span><span>{{ entry.label }}</span><strong>{{ entry.count }} <small>({{ entry.percent }}%)</small></strong></li>{% endfor %}
+        </ul>
+      </div>
+      {{ catalog_breakdown|json_script:"marketplace-breakdown-data" }}
+    {% elif catalog_count == 0 %}<p class="muted">Chưa có sản phẩm đang hoạt động.</p>{% endif %}
   </article>
 </section>
 
@@ -168,15 +176,15 @@
 <section class="panel table-panel compact-table-panel">
   <div class="panel-heading"><div><p class="eyebrow">ƯU TIÊN XỬ LÝ</p><h2>{% if search_query %}Gợi ý theo kênh khớp tìm kiếm{% else %}Bình luận có tín hiệu mua gần nhất{% endif %}</h2></div><span>{{ high_intent|length }} dòng</span></div>
   <div class="table-wrap" role="region" aria-label="Bình luận có tín hiệu mua" tabindex="0"><table>
-    <thead><tr><th>Ý định</th><th>Score</th><th>Bình luận</th><th>Gợi ý content-based</th><th>Trạng thái</th></tr></thead>
+    <thead><tr><th class="intent-badge-cell">Ý định</th><th>Score</th><th>Bình luận</th><th>Gợi ý content-based</th><th class="intent-badge-cell">Trạng thái</th></tr></thead>
     <tbody>
     {% for item in high_intent %}
       <tr>
-        <td><span class="pill {{ item.intent_label|lower }}">{{ item.get_intent_label_display }}</span></td>
+        <td class="intent-badge-cell"><span class="pill {{ item.intent_label|lower }}">{{ item.get_intent_label_display }}</span></td>
         <td>{{ item.intent_score }}</td>
-        <td class="comment-cell">{{ item.comment_text }}</td>
+        <td class="comment-cell"><div class="comment-text">{% if item.comment_text|length > 180 %}<span data-comment-preview>{{ item.comment_text|truncatechars:180 }}</span><span data-comment-full hidden>{{ item.comment_text }}</span> <button type="button" class="comment-expand" aria-expanded="false">Xem thêm</button>{% else %}{{ item.comment_text }}{% endif %}</div><div class="comment-origin"><span>{{ item.source_type_display }} · {{ item.source_content_title }}</span><span>Kênh: {{ item.source_channel_name }}</span>{% if item.video_id and item.source_type_display == 'Video' %}<a href="https://www.youtube.com/watch?v={{ item.video_id|urlencode }}" target="_blank" rel="noopener noreferrer">Mở video ↗</a>{% elif item.video_id and item.source_type_display == 'Short' %}<a href="https://www.youtube.com/shorts/{{ item.video_id|urlencode }}" target="_blank" rel="noopener noreferrer">Mở Short ↗</a>{% endif %}</div></td>
         <td>{% if item.top_recommendation %}{{ item.top_recommendation.product.name }}<small>Khớp: {{ item.top_recommendation.relevance_score }}</small>{% else %}<span class="muted">Chưa có product khớp</span>{% endif %}</td>
-        <td>{% if item.requires_review %}<span class="pill review">Rà lại</span>{% elif item.affiliate_eligible %}<span class="pill eligible">Có thể gợi ý</span>{% else %}<span class="muted">Theo dõi</span>{% endif %}</td>
+        <td class="intent-badge-cell">{% if item.requires_review %}<span class="pill review">Rà lại</span>{% elif item.affiliate_eligible %}<span class="pill eligible">Có thể gợi ý</span>{% else %}<span class="muted">Theo dõi</span>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
@@ -187,6 +195,25 @@
 
 {% block scripts %}
 <script>
+  document.querySelectorAll('.comment-expand').forEach(button => button.addEventListener('click', () => {
+    const parent = button.closest('.comment-text');
+    const expanded = button.getAttribute('aria-expanded') === 'true';
+    parent.querySelector('[data-comment-preview]').hidden = !expanded;
+    parent.querySelector('[data-comment-full]').hidden = expanded;
+    button.setAttribute('aria-expanded', String(!expanded));
+    button.textContent = expanded ? 'Xem thêm' : 'Thu gọn';
+  }));
+  window.addEventListener('DOMContentLoaded', () => {
+    const data = document.getElementById('marketplace-breakdown-data');
+    const canvas = document.getElementById('marketplace-chart');
+    if (!data || !canvas) return;
+    const rows = JSON.parse(data.textContent);
+    const colors = ['#d64b39','#477ab3','#27a18c','#e4ac45','#8664ae','#d271a0','#67a757','#9f785e','#568e95','#999da6'];
+    document.querySelectorAll('[data-legend-index]').forEach((dot, index) => { dot.style.backgroundColor = colors[index % colors.length]; });
+    if (!window.Chart) { canvas.hidden = true; return; }
+    const total = rows.reduce((sum, row) => sum + row.count, 0);
+    new Chart(canvas, {type:'pie', data:{labels:rows.map(row => row.label), datasets:[{data:rows.map(row => row.count), backgroundColor:rows.map((_, index) => colors[index % colors.length]), borderWidth:1}]}, options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{callbacks:{label: context => `${context.label}: ${context.raw.toLocaleString('vi-VN')} sản phẩm (${(100 * context.raw / total).toLocaleString('vi-VN',{maximumFractionDigits:1})}%)`}}}}});
+  });
   (() => {
     const buttons = [...document.querySelectorAll('[data-status-filter]')];
     const rows = [...document.querySelectorAll('.channel-table tbody [data-channel-status]')];

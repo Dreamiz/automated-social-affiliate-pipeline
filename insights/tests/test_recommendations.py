@@ -25,7 +25,9 @@ def test_content_recommender_prefers_overlap_with_comment_and_title():
     )
 
     assert ranked[0].product == laptop
-    assert {"laptop", "hoc"}.issubset(set(ranked[0].matched_terms))
+    terms = set(ranked[0].matched_terms)
+    assert "laptop" in terms
+    assert {"hoc", "hoc_tap"} & terms  # Optional Vietnamese tokenizer can join the phrase.
 
 
 def test_content_recommender_never_returns_product_without_explainable_overlap():

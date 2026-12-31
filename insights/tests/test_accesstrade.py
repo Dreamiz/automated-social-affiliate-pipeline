@@ -106,7 +106,7 @@ class SyncAccessTradeCatalogTests(TestCase):
         call_command("sync_accesstrade_catalog", stdout=output)
 
         client.fetch_datafeeds.assert_called_once_with(
-            merchant="", page=1, page_size=100, update_from="", update_to="",
+            merchant="", page=1, page_size=100, update_from="", update_to="", domain="", sku="",
         )
         assert AffiliateProduct.objects.get().catalog_source == "accesstrade_datafeeds"
         assert '"source": "datafeeds"' in output.getvalue()
