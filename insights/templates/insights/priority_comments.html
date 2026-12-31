@@ -4,7 +4,7 @@
 <nav class="breadcrumbs" aria-label="Breadcrumb"><a class="back-to-dashboard" href="{% url 'dashboard' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">← Về dashboard</a></nav>
 {% if high_intent %}
 <section class="panel table-panel compact-table-panel">
-  <div class="panel-heading"><div><p class="eyebrow">ƯU TIÊN XỬ LÝ</p><h1>{% if search_query %}Bình luận theo kênh khớp tìm kiếm{% else %}Bình luận có tín hiệu mua{% endif %}</h1><p class="muted">Tối đa 12 bình luận, sắp xếp theo điểm ý định mua.</p></div><span>{{ high_intent|length }} dòng</span></div>
+  <div class="panel-heading"><div><p class="eyebrow">ƯU TIÊN XỬ LÝ</p><h1>{% if selected_intent_label %}Bình luận: {{ selected_intent_label }}{% elif search_query %}Bình luận theo kênh khớp tìm kiếm{% else %}Bình luận có tín hiệu mua{% endif %}</h1><p class="muted">Tối đa 12 bình luận, sắp xếp theo điểm ý định mua.</p></div><span>{{ high_intent|length }} dòng</span></div>
   <p class="priority-scroll-hint muted">Vuốt ngang để xem đầy đủ các cột →</p>
   <div class="table-wrap" role="region" aria-label="Bình luận có tín hiệu mua" tabindex="0"><table>
     <thead><tr><th class="intent-badge-cell">Ý định</th><th>Score</th><th>Bình luận</th><th>Gợi ý content-based</th><th class="intent-badge-cell">Trạng thái</th></tr></thead>
@@ -22,7 +22,7 @@
   </table></div>
 </section>
 {% endif %}
-{% if not high_intent %}<section class="panel"><h1>Bình luận có tín hiệu mua</h1><p>Chưa có bình luận phù hợp trong phạm vi này.</p></section>{% endif %}
+{% if not high_intent %}<section class="panel"><h1>Bình luận có tín hiệu mua</h1><p>Chưa có bình luận phù hợp{% if selected_intent_label %} với mức “{{ selected_intent_label }}”{% endif %} trong phạm vi này.</p></section>{% endif %}
 {% endblock %}
 {% block scripts %}<script>
   document.querySelectorAll('.comment-expand').forEach(button => button.addEventListener('click', () => {

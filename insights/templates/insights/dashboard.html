@@ -150,13 +150,17 @@
 
 <section class="stats-grid lower-dashboard" aria-label="Thống kê tổng quan">
   <article class="panel">
-    <div class="panel-heading"><div><p class="eyebrow">PURCHASE INTENT</p><h2>Tín hiệu từ nhãn, không chỉ cảm xúc</h2><p class="muted">Tổng lượt đánh giá: <strong>{{ assessment_count }}</strong></p></div></div>
-    <div class="intent-bars">
-      <div><span>Sẵn sàng mua</span><strong>{{ intent_metrics.ready_to_buy }}</strong></div>
-      <div><span>Đang cân nhắc</span><strong>{{ intent_metrics.considering }}</strong></div>
-      <div><span>Đang tìm hiểu</span><strong>{{ intent_metrics.researching }}</strong></div>
-      <div><span>Chưa có ý định</span><strong>{{ intent_metrics.no_intent }}</strong></div>
-    </div>
+    <div class="panel-heading"><div><p class="eyebrow">Ý ĐỊNH MUA</p><h2>Mức độ quan tâm mua hàng</h2><p class="muted">{{ assessment_count }} lượt đánh giá trong phạm vi lọc. Đây là tín hiệu từ bình luận, không phải đơn hàng.</p></div></div>
+    {% if assessment_count %}
+    <div class="intent-chart-wrap"><canvas id="purchase-intent-chart" role="img" aria-label="Số lượt đánh giá có tín hiệu mua theo ba mức; danh sách chi tiết phía dưới"></canvas></div>
+    <ul class="intent-chart-links" aria-label="Xem bình luận theo mức quan tâm">
+      <li><a data-intent-value="{{ intent_metrics.ready_to_buy }}" href="{% url 'priority_comments' %}?{% if request.GET %}{{ request.GET.urlencode }}&amp;{% endif %}intent=READY_TO_BUY">Sẵn sàng mua <strong>{{ intent_metrics.ready_to_buy }}</strong></a></li>
+      <li><a data-intent-value="{{ intent_metrics.considering }}" href="{% url 'priority_comments' %}?{% if request.GET %}{{ request.GET.urlencode }}&amp;{% endif %}intent=CONSIDERING">Đang cân nhắc <strong>{{ intent_metrics.considering }}</strong></a></li>
+      <li><a data-intent-value="{{ intent_metrics.researching }}" href="{% url 'priority_comments' %}?{% if request.GET %}{{ request.GET.urlencode }}&amp;{% endif %}intent=RESEARCHING">Đang tìm hiểu <strong>{{ intent_metrics.researching }}</strong></a></li>
+      <li class="intent-no-signal"><a href="{% url 'priority_comments' %}?{% if request.GET %}{{ request.GET.urlencode }}&amp;{% endif %}intent=NO_INTENT">Chưa có tín hiệu mua <strong>{{ intent_metrics.no_intent }}</strong></a></li>
+    </ul>
+    <p class="muted intent-chart-note">Chọn cột hoặc nhãn để xem tối đa 12 bình luận theo điểm ý định.</p>
+    {% else %}<p class="muted">Chưa có lượt đánh giá trong phạm vi này.</p>{% endif %}
   </article>
   <article class="panel catalog-summary">
     <p class="eyebrow">AFFILIATE CATALOG</p>
@@ -188,6 +192,14 @@
 
 {% block scripts %}
 <script>
+  window.addEventListener('DOMContentLoaded', () => {
+    const canvas = document.getElementById('purchase-intent-chart');
+    const links = [...document.querySelectorAll('[data-intent-value]')];
+    if (!canvas || !window.Chart || links.length !== 3) return;
+    const color = () => getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#637083';
+    const chart = new Chart(canvas, {type:'bar',data:{labels:['Sẵn sàng mua','Đang cân nhắc','Đang tìm hiểu'],datasets:[{label:'Lượt đánh giá',data:links.map(link => Number(link.dataset.intentValue)),backgroundColor:['#ce4333','#da7750','#6281a8'],borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,animation:false,onClick:(event,items) => {if(items.length) window.location.assign(links[items[0].index].href);},plugins:{legend:{display:false},tooltip:{callbacks:{label:context => `${context.raw.toLocaleString('vi-VN')} lượt đánh giá`}}},scales:{x:{ticks:{color:color(),maxRotation:45,minRotation:0}},y:{beginAtZero:true,ticks:{precision:0,color:color()},title:{display:true,text:'Lượt đánh giá',color:color()}}}}});
+    new MutationObserver(() => {chart.options.scales.x.ticks.color=color(); chart.options.scales.y.ticks.color=color(); chart.options.scales.y.title.color=color(); chart.update();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+  });
   window.addEventListener('DOMContentLoaded', () => {
     const data = document.getElementById('marketplace-breakdown-data');
     const canvas = document.getElementById('marketplace-chart');

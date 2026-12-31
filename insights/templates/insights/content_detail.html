@@ -34,15 +34,16 @@
 {{ chart_data|json_script:"content-chart-data" }}
 <section class="chart-grid" aria-label="Biểu đồ nội dung">
   <article class="panel chart-panel">
-    <p class="eyebrow">LINE CHART</p><h2>Nhịp bình luận theo ngày</h2>
-    <canvas id="activity-chart" aria-label="Biểu đồ nhịp bình luận"></canvas>
+    <p class="eyebrow">HOẠT ĐỘNG BÌNH LUẬN</p><h2>Nhịp bình luận theo ngày</h2>
+    <p class="chart-text-summary">Số bình luận được ghi nhận theo ngày đăng; chỉ hiển thị các ngày có bình luận, các điểm trên trục cách đều.</p>
+    {% if chart_data.activity.labels %}<canvas id="activity-chart" role="img" aria-label="Số bình luận theo ngày, xem dữ liệu chi tiết bên dưới"></canvas><details><summary>Xem số liệu theo ngày</summary><ul>{% for row in activity_rows %}<li>{{ row.activity_date }}: {{ row.comment_count }} bình luận</li>{% endfor %}</ul></details>{% else %}<p class="empty-state">Chưa có bình luận có ngày đăng để vẽ biểu đồ.</p>{% endif %}
   </article>
   <article class="panel chart-panel">
-    <p class="eyebrow">BAR CHART</p><h2>Phân bố sentiment</h2>
-    {% if has_sentiment_data %}<div class="chart-legend sentiment-chart-legend" aria-label="Chú giải màu sentiment"><span><i class="chart-dot chart-dot-pos"></i> Tích cực (POS)</span><span><i class="chart-dot chart-dot-neu"></i> Trung tính (NEU)</span><span><i class="chart-dot chart-dot-neg"></i> Tiêu cực (NEG)</span></div><canvas id="sentiment-bar-chart" aria-label="Biểu đồ sentiment"></canvas>{% else %}<p class="empty-state">Chưa có run NLP hoàn tất cho nội dung này.</p>{% endif %}
+    <p class="eyebrow">PHẢN HỒI KHÁN GIẢ</p><h2>Phân bố cảm xúc</h2><p class="chart-text-summary">Số bình luận đã có nhãn trong lượt xử lý được chọn; không bao gồm bình luận chưa có nhãn.</p>
+    {% if has_sentiment_data %}<div class="chart-legend sentiment-chart-legend" aria-label="Chú giải màu sentiment"><span><i class="chart-dot chart-dot-pos"></i> Tích cực (POS)</span><span><i class="chart-dot chart-dot-neu"></i> Trung lập (NEU)</span><span><i class="chart-dot chart-dot-neg"></i> Tiêu cực (NEG)</span></div><canvas id="sentiment-bar-chart" role="img" aria-label="Biểu đồ số bình luận tích cực, trung lập và tiêu cực"></canvas><p class="chart-text-summary">Tích cực: {{ chart_data.sentiment.values.0 }} · Trung lập: {{ chart_data.sentiment.values.1 }} · Tiêu cực: {{ chart_data.sentiment.values.2 }}</p>{% else %}<p class="empty-state">Chưa có run NLP hoàn tất cho nội dung này.</p>{% endif %}
   </article>
   <article class="panel chart-panel">
-    <p class="eyebrow">PIE CHART</p><h2>Cờ ngữ cảnh cần lưu ý</h2>
+    <p class="eyebrow">CẦN LƯU Ý</p><h2>Ngữ cảnh cần xem lại</h2><p class="chart-text-summary">Một bình luận có thể có cả hai dấu hiệu, nên số lượng có thể trùng nhau.</p>
     {% if has_sentiment_data %}<canvas id="context-pie-chart" aria-label="Biểu đồ sarcasm và mixed sentiment"></canvas>{% else %}<p class="empty-state">Sarcasm/mixed sẽ hiển thị sau khi NLP được persist.</p>{% endif %}
   </article>
 </section>
@@ -145,8 +146,11 @@
     const dataNode = document.getElementById("content-chart-data");
     if (!dataNode) return;
     const chartData = JSON.parse(dataNode.textContent);
+    const labelColor = () => getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#637083';
+    Chart.defaults.color = labelColor();
     const common = { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { boxWidth: 12 } } } };
-    new Chart(document.getElementById("activity-chart"), {
+    const activityCanvas = document.getElementById("activity-chart");
+    if (activityCanvas) new Chart(activityCanvas, {
       type: "line",
       data: { labels: chartData.activity.labels, datasets: [{ label: "Bình luận", data: chartData.activity.values, borderColor: "#e62117", backgroundColor: "rgba(230,33,23,.12)", tension: .28, fill: true, pointRadius: 2 }] },
       options: { ...common, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
@@ -154,15 +158,23 @@
     const sentimentCanvas = document.getElementById("sentiment-bar-chart");
     if (sentimentCanvas) new Chart(sentimentCanvas, {
       type: "bar",
-      data: { labels: chartData.sentiment.labels, datasets: [{ label: "Bình luận", data: chartData.sentiment.values, backgroundColor: ["#07845e", "#708299", "#e62117"], borderRadius: 7 }] },
+      data: { labels: chartData.sentiment.labels, datasets: [{ label: "Bình luận", data: chartData.sentiment.values, backgroundColor: ["#07845e", "#dfb735", "#e62117"], borderRadius: 7 }] },
       options: { ...common, plugins: { ...common.plugins, legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
     });
     const contextCanvas = document.getElementById("context-pie-chart");
     if (contextCanvas) new Chart(contextCanvas, {
-      type: "doughnut",
-      data: { labels: chartData.context_risk.labels, datasets: [{ data: chartData.context_risk.values, backgroundColor: ["#ee4d2d", "#efb322"] }] },
-      options: common
+      type: "bar",
+      data: { labels: ["Có thể mỉa mai", "Cảm xúc pha trộn"], datasets: [{ label: "Bình luận", data: chartData.context_risk.values, backgroundColor: ["#c65938", "#d7ac28"], borderRadius: 5 }] },
+      options: { ...common, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
     });
+    new MutationObserver(() => {
+      Chart.defaults.color = labelColor();
+      ["activity-chart", "sentiment-bar-chart", "context-pie-chart"].forEach(id => {
+        const canvas = document.getElementById(id);
+        const chart = canvas && Chart.getChart(canvas);
+        if (chart) chart.update();
+      });
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   });
 </script>
 {% endblock %}

@@ -68,6 +68,7 @@ def _intent_metrics(queryset):
 def _assessment_dashboard_data(
     run_id: str | None,
     channel_ids: list[str] | None = None,
+    intent_label: str | None = None,
 ) -> tuple[dict[str, int], list[PurchaseIntentAssessment], int]:
     """Read optional post-NLP records, optionally constrained to searched Channels."""
     try:
@@ -77,8 +78,11 @@ def _assessment_dashboard_data(
         if channel_ids is not None:
             assessments = assessments.filter(channel_id__in=channel_ids)
         metrics = _intent_metrics(assessments)
+        high_intent = (
+            assessments.filter(intent_label=intent_label) if intent_label else assessments.filter(intent_label__in=("READY_TO_BUY", "CONSIDERING"))
+        )
         high_intent = list(
-            assessments.filter(intent_label__in=("READY_TO_BUY", "CONSIDERING"))
+            high_intent
             .prefetch_related("recommendations__product")
             .order_by("-intent_score", "-updated_at")[:12]
         )
@@ -437,9 +441,12 @@ def priority_comments(request):
     run_id = _selected_run(request)
     search_query = _requested_search(request)
     channel_ids = fetch_matching_channel_ids(DEFAULT_COUNTRY, search=search_query, filters=_requested_channel_filters(request))
-    _, high_intent, _ = _assessment_dashboard_data(run_id, channel_ids)
+    labels = dict(PurchaseIntentAssessment.IntentLabel.choices)
+    requested_intent = request.GET.get("intent", "")
+    selected_intent = requested_intent if requested_intent in labels else ""
+    _, high_intent, _ = _assessment_dashboard_data(run_id, channel_ids, selected_intent or None)
     _enrich_assessment_origins(high_intent)
-    return render(request, "insights/priority_comments.html", {"high_intent": high_intent, "search_query": search_query})
+    return render(request, "insights/priority_comments.html", {"high_intent": high_intent, "search_query": search_query, "selected_intent_label": labels.get(selected_intent, "")})
 
 
 @dashboard_access_required
@@ -599,7 +606,7 @@ def content_detail(request, source_type: str, content_id: str):
             "values": [row["comment_count"] for row in activity],
         },
         "sentiment": {
-            "labels": ["Tích cực", "Trung tính", "Tiêu cực"],
+            "labels": ["Tích cực", "Trung lập", "Tiêu cực"],
             "values": [sentiment["POS"], sentiment["NEU"], sentiment["NEG"]],
         },
         "context_risk": {
@@ -622,6 +629,7 @@ def content_detail(request, source_type: str, content_id: str):
         "comment_intent": comment_intent,
         "recommendations": recommendations,
         "chart_data": chart_data,
+        "activity_rows": activity,
         "has_sentiment_data": sum(chart_data["sentiment"]["values"]) > 0,
     })
 

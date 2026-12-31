@@ -264,7 +264,7 @@ class DashboardViewTests(TestCase):
         body = response.content.decode()
         assert "Tai nghe không dây" in body
         assert "https://images.example.test/headphones.jpg" in body
-        assert "450000 VND" in body
+        assert "450.000 VND" in body
         assert "accesstrade_datafeeds" in body
         assert "Xem thêm" in body
         assert "Mở trên Khác" in body
