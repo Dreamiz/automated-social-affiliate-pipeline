@@ -1,0 +1,22 @@
+.chart-tooltip {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  box-sizing: border-box;
+  max-width: min(280px, calc(100vw - 24px));
+  padding: 10px 13px;
+  border: 1px solid #dce2ea;
+  border-radius: 10px;
+  background: #fff;
+  color: #1b2533;
+  box-shadow: 0 8px 24px rgba(16, 24, 40, .16);
+  font: 500 13px/1.45 system-ui, sans-serif;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.chart-tooltip[hidden] { display: none; }
+.chart-tooltip-title { font-weight: 700; }
+.chart-tooltip-line { display: flex; align-items: baseline; gap: 8px; margin-top: 3px; min-width: 0; }
+.chart-tooltip-line > span:last-child { min-width: 0; }
+.chart-tooltip-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+[data-theme="dark"] .chart-tooltip { background: #25303e; border-color: #465366; color: #f2f5fa; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }

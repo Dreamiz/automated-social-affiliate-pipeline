@@ -223,7 +223,7 @@
     document.querySelectorAll('[data-legend-index]').forEach((dot, index) => { dot.style.backgroundColor = colors[index % colors.length]; });
     if (!window.Chart) { canvas.hidden = true; return; }
     const total = rows.reduce((sum, row) => sum + row.count, 0);
-    new Chart(canvas, {type:'pie', data:{labels:rows.map(row => row.label), datasets:[{data:rows.map(row => row.count), backgroundColor:rows.map((_, index) => colors[index % colors.length]), borderWidth:1}]}, options:{animation:false, responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{callbacks:{label: context => `${context.label}: ${context.raw.toLocaleString('vi-VN')} sản phẩm (${(100 * context.raw / total).toLocaleString('vi-VN',{maximumFractionDigits:1})}%)`}}}}});
+    new Chart(canvas, {type:'pie', data:{labels:rows.map(row => row.label), datasets:[{data:rows.map(row => row.count), backgroundColor:rows.map((_, index) => colors[index % colors.length]), borderWidth:1}]}, options:{animation:false, responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{callbacks:{label: context => `${context.raw.toLocaleString('vi-VN')} sản phẩm (${(100 * context.raw / total).toLocaleString('vi-VN',{maximumFractionDigits:1})}%)`}}}}});
   });
   window.addEventListener('DOMContentLoaded', () => {
     const data = document.getElementById('channel-status-data');
