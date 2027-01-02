@@ -44,7 +44,7 @@
   </article>
   <article class="panel chart-panel">
     <p class="eyebrow">CẦN LƯU Ý</p><h2>Ngữ cảnh cần xem lại</h2><p class="chart-text-summary">Một bình luận có thể có cả hai dấu hiệu, nên số lượng có thể trùng nhau.</p>
-    {% if has_sentiment_data %}<canvas id="context-pie-chart" aria-label="Biểu đồ sarcasm và mixed sentiment"></canvas>{% else %}<p class="empty-state">Sarcasm/mixed sẽ hiển thị sau khi NLP được persist.</p>{% endif %}
+    {% if has_sentiment_data %}<div class="chart-legend sentiment-chart-legend" aria-label="Chú giải cờ ngữ cảnh"><span><i class="chart-dot chart-dot-context-sarcasm"></i> Có thể mỉa mai</span><span><i class="chart-dot chart-dot-context-mixed"></i> Cảm xúc pha trộn</span></div><canvas id="context-pie-chart" aria-label="Biểu đồ sarcasm và mixed sentiment"></canvas>{% else %}<p class="empty-state">Sarcasm/mixed sẽ hiển thị sau khi NLP được persist.</p>{% endif %}
   </article>
 </section>
 

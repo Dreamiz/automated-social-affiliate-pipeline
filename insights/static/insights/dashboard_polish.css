@@ -310,6 +310,13 @@ html[data-theme="dark"] .sidebar-nav a:hover,html[data-theme="dark"] .sidebar-na
 .intent-chart-note { font-size:.8rem; }
 .chart-text-summary { font-size:.84rem; color:var(--muted); margin:.5rem 0; }
 .chart-dot-neu { background:#dfb735; }
+.recommendation-table-wrap { overflow: auto; }
+.recommendation-table-wrap thead th { position: sticky; top: 0; z-index: 2; }
+.recommendation-product-link { color: var(--ink); font-weight: 750; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .2em; }
+.recommendation-product-link:hover { color: var(--youtube); text-decoration-color: currentColor; }
+.chart-dot-context-sarcasm { background: #c65938; }
+.chart-dot-context-mixed { background: #d7ac28; }
+.chart-grid .sentiment-chart-legend { min-height: 3rem; align-content: flex-start; }
 
 /* Give each existing coverage metric a compact, comparable column. */
 .scope-heading h2 { margin-bottom:1.1rem; }

@@ -473,3 +473,30 @@ class DashboardViewTests(TestCase):
         body = response.content.decode()
         assert "https://example.test/channel-thumbnail.jpg" in body
         assert "data-initial" not in body
+
+    @patch("insights.views._recommendations_for_context")
+    @patch("insights.views.fetch_channel")
+    @patch("insights.views.latest_completed_run_id", return_value=None)
+    def test_channel_recommendations_link_to_product_and_keep_scrollable_rows(
+        self, _run, fetch_channel, recommendations,
+    ):
+        fetch_channel.return_value = {"channel_id": "UC-test", "name": "Kênh kiểm thử", "category": "books"}
+        recommendations.return_value = [
+            {"product": AffiliateProduct(name=f"Sách {i}", product_url=f"https://shop.example/item/{i}",
+                                         affiliate_url=f"https://tracking.example/broken/{i}"),
+             "relevance_score": 0.8, "source": "content_rag", "matched_terms": []}
+            for i in range(6)
+        ]
+        recommendations.return_value.append({
+            "product": AffiliateProduct(name="Không có link", affiliate_url="https://tracking.example/only"),
+            "relevance_score": 0.5, "source": "content_rag", "matched_terms": [],
+        })
+        response = self.client.get(reverse("channel_detail", args=["UC-test"]))
+        body = response.content.decode()
+        assert response.status_code == 200
+        assert 'href="https://shop.example/item/0"' in body
+        assert "https://tracking.example/broken/0" not in body
+        assert "https://tracking.example/only" not in body
+        assert "Chưa có link sản phẩm" in body
+        assert "Sách 5" in body
+        assert "recommendation-table-wrap" in body
