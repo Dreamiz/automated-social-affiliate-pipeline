@@ -40,7 +40,7 @@
   </article>
   <article class="panel chart-panel">
     <p class="eyebrow">PHẢN HỒI KHÁN GIẢ</p><h2>Phân bố cảm xúc</h2><p class="chart-text-summary">Số bình luận đã có nhãn trong lượt xử lý được chọn; không bao gồm bình luận chưa có nhãn.</p>
-    {% if has_sentiment_data %}<div class="chart-legend sentiment-chart-legend" aria-label="Chú giải màu sentiment"><span><i class="chart-dot chart-dot-pos"></i> Tích cực (POS)</span><span><i class="chart-dot chart-dot-neu"></i> Trung lập (NEU)</span><span><i class="chart-dot chart-dot-neg"></i> Tiêu cực (NEG)</span></div><canvas id="sentiment-bar-chart" role="img" aria-label="Biểu đồ số bình luận tích cực, trung lập và tiêu cực"></canvas><p class="chart-text-summary">Tích cực: {{ chart_data.sentiment.values.0 }} · Trung lập: {{ chart_data.sentiment.values.1 }} · Tiêu cực: {{ chart_data.sentiment.values.2 }}</p>{% else %}<p class="empty-state">Chưa có run NLP hoàn tất cho nội dung này.</p>{% endif %}
+    {% if has_sentiment_data %}<div class="chart-legend sentiment-chart-legend" aria-label="Chú giải màu sentiment"><span><i class="chart-dot chart-dot-pos"></i> Tích cực (POS)</span><span><i class="chart-dot chart-dot-neu"></i> Trung lập (NEU)</span><span><i class="chart-dot chart-dot-neg"></i> Tiêu cực (NEG)</span></div><canvas id="sentiment-bar-chart" role="img" aria-label="Biểu đồ số bình luận tích cực, trung lập và tiêu cực"></canvas>{% else %}<p class="empty-state">Chưa có run NLP hoàn tất cho nội dung này.</p>{% endif %}
   </article>
   <article class="panel chart-panel">
     <p class="eyebrow">CẦN LƯU Ý</p><h2>Ngữ cảnh cần xem lại</h2><p class="chart-text-summary">Một bình luận có thể có cả hai dấu hiệu, nên số lượng có thể trùng nhau.</p>
