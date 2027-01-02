@@ -346,3 +346,9 @@ html[data-theme="dark"] .sidebar-nav a:hover,html[data-theme="dark"] .sidebar-na
 
 /* Give metric hover backgrounds room above and below their contents. */
 .scope-breakdown .scope-metric { padding-top:.7rem; padding-bottom:.7rem; }
+
+/* Keep the channel header above avatar and link paint layers while scrolling. */
+.channel-table-wrap table { border-collapse:separate; border-spacing:0; }
+.channel-table-wrap thead { position:sticky; top:0; z-index:3; }
+.channel-table-wrap thead th { position:static; background:#fafbfc; box-shadow:0 1px 0 var(--line); }
+html[data-theme="dark"] .channel-table-wrap thead th { background:#202c3b; }
