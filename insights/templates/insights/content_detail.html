@@ -36,7 +36,7 @@
   <article class="panel chart-panel">
     <p class="eyebrow">HOẠT ĐỘNG BÌNH LUẬN</p><h2>Nhịp bình luận theo ngày</h2>
     <p class="chart-text-summary">Số bình luận được ghi nhận theo ngày đăng; chỉ hiển thị các ngày có bình luận, các điểm trên trục cách đều.</p>
-    {% if chart_data.activity.labels %}<canvas id="activity-chart" role="img" aria-label="Số bình luận theo ngày, xem dữ liệu chi tiết bên dưới"></canvas><details><summary>Xem số liệu theo ngày</summary><ul>{% for row in activity_rows %}<li>{{ row.activity_date }}: {{ row.comment_count }} bình luận</li>{% endfor %}</ul></details>{% else %}<p class="empty-state">Chưa có bình luận có ngày đăng để vẽ biểu đồ.</p>{% endif %}
+    {% if chart_data.activity.labels %}<canvas id="activity-chart" role="img" aria-label="Số bình luận theo ngày, xem dữ liệu chi tiết bên dưới"></canvas><details><summary>Xem số liệu theo ngày</summary><ul class="activity-daily-list" tabindex="0" aria-label="Số bình luận theo ngày, cuộn để xem thêm">{% for row in activity_rows %}<li>{{ row.activity_date }}: {{ row.comment_count }} bình luận</li>{% endfor %}</ul></details>{% else %}<p class="empty-state">Chưa có bình luận có ngày đăng để vẽ biểu đồ.</p>{% endif %}
   </article>
   <article class="panel chart-panel">
     <p class="eyebrow">PHẢN HỒI KHÁN GIẢ</p><h2>Phân bố cảm xúc</h2><p class="chart-text-summary">Số bình luận đã có nhãn trong lượt xử lý được chọn; không bao gồm bình luận chưa có nhãn.</p>

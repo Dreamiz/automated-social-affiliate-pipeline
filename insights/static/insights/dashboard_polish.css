@@ -309,6 +309,7 @@ html[data-theme="dark"] .sidebar-nav a:hover,html[data-theme="dark"] .sidebar-na
 .intent-no-signal { border-top:1px solid var(--line); margin-top:.35rem; padding-top:.35rem; }
 .intent-chart-note { font-size:.8rem; }
 .chart-text-summary { font-size:.84rem; color:var(--muted); margin:.5rem 0; }
+.activity-daily-list { line-height: 1.65; max-height: 8.25em; overflow-y: auto; overscroll-behavior: contain; }
 .chart-dot-neu { background:#dfb735; }
 .recommendation-table-wrap { overflow: auto; }
 .recommendation-table-wrap thead th { position: sticky; top: 0; z-index: 2; }
